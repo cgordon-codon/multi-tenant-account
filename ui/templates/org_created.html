@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+
+{% block title %}Organization Created - Multi-Tenant SaaS Platform{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-10 col-lg-8">
+        <div class="alert alert-success text-center mb-4">
+            <h4><i class="fas fa-check-circle"></i> Organization Created Successfully!</h4>
+            <p class="mb-0">{{ org.name }} has been created and API credentials have been generated.</p>
+        </div>
+        
+        <div class="card shadow">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-key"></i> API Credentials
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-danger">
+                    <h6><i class="fas fa-exclamation-triangle"></i> Important Security Notice</h6>
+                    <p class="mb-0">
+                        <strong>This is the only time you will see the API secret.</strong> 
+                        Save it securely now. If you lose it, you'll need to regenerate new credentials.
+                    </p>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label"><strong>Organization Name:</strong></label>
+                        <div class="input-group">
+                            <input type="text" class="form-control font-monospace" 
+                                   value="{{ org.name }}" 
+                                   readonly>
+                            <button class="btn btn-outline-secondary" type="button" 
+                                    onclick="copyToClipboard('{{ org.name }}', this)">
+                                <i class="fas fa-copy"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label"><strong>Organization ID:</strong></label>
+                        <div class="input-group">
+                            <input type="text" class="form-control font-monospace" 
+                                   value="{{ org.id }}" 
+                                   readonly>
+                            <button class="btn btn-outline-secondary" type="button" 
+                                    onclick="copyToClipboard('{{ org.id }}', this)">
+                                <i class="fas fa-copy"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label"><strong>API Key:</strong></label>
+                        <div class="input-group">
+                            <input type="text" class="form-control font-monospace" 
+                                   value="{{ org.api_key }}" 
+                                   readonly>
+                            <button class="btn btn-outline-secondary" type="button" 
+                                    onclick="copyToClipboard('{{ org.api_key }}', this)">
+                                <i class="fas fa-copy"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label"><strong>API Secret:</strong></label>
+                        <div class="input-group">
+                            <input type="password" class="form-control font-monospace" 
+                                   id="apiSecret"
+                                   value="{{ api_secret }}" 
+                                   readonly>
+                            <button class="btn btn-outline-secondary" type="button" 
+                                    onclick="toggleSecretVisibility()">
+                                <i class="fas fa-eye" id="toggleIcon"></i>
+                            </button>
+                            <button class="btn btn-outline-secondary" type="button" 
+                                    onclick="copyToClipboard('{{ api_secret }}', this)">
+                                <i class="fas fa-copy"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                {% if org.domain %}
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label"><strong>Custom Domain:</strong></label>
+                        <div class="input-group">
+                            <input type="text" class="form-control font-monospace" 
+                                   value="{{ org.domain }}" 
+                                   readonly>
+                            <button class="btn btn-outline-secondary" type="button" 
+                                    onclick="copyToClipboard('{{ org.domain }}', this)">
+                                <i class="fas fa-copy"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label"><strong>Created:</strong></label>
+                        <input type="text" class="form-control" 
+                               value="{{ org.created_at.strftime('%Y-%m-%d %H:%M:%S UTC') if org.created_at else 'Unknown' }}" 
+                               readonly>
+                    </div>
+                </div>
+                {% endif %}
+                
+                <div class="mt-4">
+                    <button class="btn btn-primary" onclick="downloadCredentials()">
+                        <i class="fas fa-download"></i> Download Credentials
+                    </button>
+                    <button class="btn btn-outline-primary" onclick="copyAllCredentials()">
+                        <i class="fas fa-copy"></i> Copy All to Clipboard
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card mt-4">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-info-circle"></i> Next Steps</h6>
+            </div>
+            <div class="card-body">
+                <ol>
+                    <li><strong>Save the credentials securely</strong> - Store them in a password manager or secure environment variables</li>
+                    <li><strong>Share with organization users</strong> - Provide the API key and secret to users who need access</li>
+                    <li><strong>Test the connection</strong> - Users can login using the organization login form</li>
+                    <li><strong>Create users</strong> - Once logged in, users can create and manage accounts within the organization</li>
+                </ol>
+                
+                <div class="alert alert-info mt-3">
+                    <strong>Testing the credentials:</strong> You can test these credentials by using the 
+                    <a href="{{ url_for('org_login') }}" target="_blank">Organization Login</a> form.
+                </div>
+            </div>
+        </div>
+        
+        <div class="text-center mt-4">
+            <a href="{{ url_for('org_create') }}" class="btn btn-success">
+                <i class="fas fa-plus"></i> Create Another Organization
+            </a>
+            <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline-secondary">
+                <i class="fas fa-tachometer-alt"></i> Back to Dashboard
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function copyToClipboard(text, button) {
+    navigator.clipboard.writeText(text).then(function() {
+        const originalIcon = button.innerHTML;
+        button.innerHTML = '<i class="fas fa-check"></i>';
+        button.classList.remove('btn-outline-secondary');
+        button.classList.add('btn-success');
+        
+        setTimeout(function() {
+            button.innerHTML = originalIcon;
+            button.classList.remove('btn-success');
+            button.classList.add('btn-outline-secondary');
+        }, 2000);
+    }).catch(function(err) {
+        console.error('Failed to copy: ', err);
+        alert('Failed to copy to clipboard');
+    });
+}
+
+function toggleSecretVisibility() {
+    const secretInput = document.getElementById('apiSecret');
+    const toggleIcon = document.getElementById('toggleIcon');
+    
+    if (secretInput.type === 'password') {
+        secretInput.type = 'text';
+        toggleIcon.className = 'fas fa-eye-slash';
+    } else {
+        secretInput.type = 'password';
+        toggleIcon.className = 'fas fa-eye';
+    }
+}
+
+function copyAllCredentials() {
+    const credentials = `Organization: {{ org.name }}
+ID: {{ org.id }}
+API Key: {{ org.api_key }}
+API Secret: {{ api_secret }}{% if org.domain %}
+Domain: {{ org.domain }}{% endif %}
+Created: {{ org.created_at.strftime('%Y-%m-%d %H:%M:%S UTC') if org.created_at else 'Unknown' }}`;
+
+    copyToClipboard(credentials, event.target);
+}
+
+function downloadCredentials() {
+    const credentials = `# {{ org.name }} - API Credentials
+# Generated on {{ org.created_at.strftime('%Y-%m-%d %H:%M:%S UTC') if org.created_at else 'Unknown' }}
+# 
+# IMPORTANT: Keep these credentials secure and never commit to version control
+
+ORGANIZATION_NAME="{{ org.name }}"
+ORGANIZATION_ID="{{ org.id }}"
+API_KEY="{{ org.api_key }}"
+API_SECRET="{{ api_secret }}"{% if org.domain %}
+CUSTOM_DOMAIN="{{ org.domain }}"{% endif %}
+
+# Usage in applications:
+# - Use API_KEY and API_SECRET for authentication
+# - Set these as environment variables
+# - Never hardcode these values in your source code
+`;
+
+    const blob = new Blob([credentials], { type: 'text/plain' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = '{{ org.name|replace(" ", "_") }}_credentials.txt';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+}
+
+// Warn user before leaving page
+window.addEventListener('beforeunload', function (e) {
+    e.preventDefault();
+    e.returnValue = '';
+    return 'Are you sure you want to leave? Make sure you have saved the API credentials as they will not be shown again.';
+});
+</script>
+{% endblock %}

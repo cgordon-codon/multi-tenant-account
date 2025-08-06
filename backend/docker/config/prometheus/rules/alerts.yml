@@ -1,0 +1,287 @@
+# Prometheus Alerting Rules for Multi-tenant SaaS Platform
+
+groups:
+  # Application Health Alerts
+  - name: application.rules
+    rules:
+      - alert: BackendAPIDown
+        expr: up{job="backend-api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: backend
+        annotations:
+          summary: "Backend API is down"
+          description: "Backend API has been down for more than 2 minutes."
+          runbook_url: "https://docs.saas-platform.com/runbooks/backend-down"
+
+      - alert: BackendHighErrorRate
+        expr: rate(http_requests_total{job="backend-api",status=~"5.."}[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          service: backend
+        annotations:
+          summary: "High error rate on Backend API"
+          description: "Backend API error rate is {{ $value }} requests per second."
+
+      - alert: BackendHighLatency
+        expr: histogram_quantile(0.95, rate(http_request_duration_seconds_bucket{job="backend-api"}[5m])) > 1
+        for: 5m
+        labels:
+          severity: warning
+          service: backend
+        annotations:
+          summary: "High latency on Backend API"
+          description: "Backend API 95th percentile latency is {{ $value }} seconds."
+
+      - alert: BackendHighMemoryUsage
+        expr: process_resident_memory_bytes{job="backend-api"} / 1024 / 1024 > 512
+        for: 10m
+        labels:
+          severity: warning
+          service: backend
+        annotations:
+          summary: "High memory usage on Backend API"
+          description: "Backend API memory usage is {{ $value }}MB."
+
+  # Database Alerts
+  - name: database.rules
+    rules:
+      - alert: PostgreSQLDown
+        expr: up{job=~"postgres.*"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: database
+        annotations:
+          summary: "PostgreSQL is down"
+          description: "PostgreSQL instance {{ $labels.instance }} has been down for more than 2 minutes."
+
+      - alert: PostgreSQLTooManyConnections
+        expr: pg_stat_database_numbackends / pg_settings_max_connections * 100 > 80
+        for: 5m
+        labels:
+          severity: warning
+          service: database
+        annotations:
+          summary: "PostgreSQL has too many connections"
+          description: "PostgreSQL instance {{ $labels.instance }} has {{ $value }}% connections used."
+
+      - alert: PostgreSQLHighReplicationLag
+        expr: pg_replication_lag_seconds > 30
+        for: 5m
+        labels:
+          severity: warning
+          service: database
+        annotations:
+          summary: "PostgreSQL replication lag is high"
+          description: "PostgreSQL replication lag is {{ $value }} seconds."
+
+      - alert: PostgreSQLLowDiskSpace
+        expr: pg_database_size_bytes / (1024*1024*1024) > 10
+        for: 10m
+        labels:
+          severity: warning
+          service: database
+        annotations:
+          summary: "PostgreSQL database size is growing"
+          description: "PostgreSQL database {{ $labels.datname }} size is {{ $value }}GB."
+
+  # Cache Alerts
+  - name: cache.rules
+    rules:
+      - alert: RedisDown
+        expr: up{job=~"redis.*"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: cache
+        annotations:
+          summary: "Redis is down"
+          description: "Redis instance {{ $labels.instance }} has been down for more than 2 minutes."
+
+      - alert: RedisHighMemoryUsage
+        expr: redis_memory_used_bytes / redis_memory_max_bytes * 100 > 90
+        for: 5m
+        labels:
+          severity: warning
+          service: cache
+        annotations:
+          summary: "Redis memory usage is high"
+          description: "Redis instance {{ $labels.instance }} memory usage is {{ $value }}%."
+
+      - alert: RedisHighConnections
+        expr: redis_connected_clients / redis_config_maxclients * 100 > 80
+        for: 5m
+        labels:
+          severity: warning
+          service: cache
+        annotations:
+          summary: "Redis has high number of connections"
+          description: "Redis instance {{ $labels.instance }} has {{ $value }}% connections used."
+
+  # Infrastructure Alerts
+  - name: infrastructure.rules
+    rules:
+      - alert: HighCPUUsage
+        expr: 100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 85
+        for: 10m
+        labels:
+          severity: warning
+          service: infrastructure
+        annotations:
+          summary: "High CPU usage"
+          description: "CPU usage on {{ $labels.instance }} is {{ $value }}%."
+
+      - alert: HighMemoryUsage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 90
+        for: 10m
+        labels:
+          severity: warning
+          service: infrastructure
+        annotations:
+          summary: "High memory usage"
+          description: "Memory usage on {{ $labels.instance }} is {{ $value }}%."
+
+      - alert: LowDiskSpace
+        expr: (1 - (node_filesystem_avail_bytes / node_filesystem_size_bytes)) * 100 > 85
+        for: 10m
+        labels:
+          severity: warning
+          service: infrastructure
+        annotations:
+          summary: "Low disk space"
+          description: "Disk usage on {{ $labels.instance }} mount {{ $labels.mountpoint }} is {{ $value }}%."
+
+      - alert: HighDiskIOWait
+        expr: rate(node_cpu_seconds_total{mode="iowait"}[5m]) * 100 > 20
+        for: 10m
+        labels:
+          severity: warning
+          service: infrastructure
+        annotations:
+          summary: "High disk I/O wait"
+          description: "Disk I/O wait on {{ $labels.instance }} is {{ $value }}%."
+
+  # Load Balancer Alerts
+  - name: loadbalancer.rules
+    rules:
+      - alert: NginxDown
+        expr: up{job="nginx"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: loadbalancer
+        annotations:
+          summary: "Nginx is down"
+          description: "Nginx instance {{ $labels.instance }} has been down for more than 2 minutes."
+
+      - alert: NginxHighErrorRate
+        expr: rate(nginx_http_requests_total{status=~"5.."}[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          service: loadbalancer
+        annotations:
+          summary: "High error rate on Nginx"
+          description: "Nginx error rate is {{ $value }} requests per second."
+
+  # Business Logic Alerts
+  - name: business.rules
+    rules:
+      - alert: HighUserRegistrationRate
+        expr: rate(user_registrations_total[5m]) > 10
+        for: 2m
+        labels:
+          severity: info
+          service: business
+        annotations:
+          summary: "High user registration rate"
+          description: "User registration rate is {{ $value }} per second."
+
+      - alert: LowActiveUsers
+        expr: active_users_total < 100
+        for: 30m
+        labels:
+          severity: warning
+          service: business
+        annotations:
+          summary: "Low number of active users"
+          description: "Active users count is {{ $value }}."
+
+      - alert: HighAPIUsage
+        expr: rate(api_requests_total[5m]) > 1000
+        for: 5m
+        labels:
+          severity: info
+          service: business
+        annotations:
+          summary: "High API usage"
+          description: "API request rate is {{ $value }} per second."
+
+  # Security Alerts
+  - name: security.rules
+    rules:
+      - alert: HighFailedLoginAttempts
+        expr: rate(failed_login_attempts_total[5m]) > 5
+        for: 2m
+        labels:
+          severity: warning
+          service: security
+        annotations:
+          summary: "High number of failed login attempts"
+          description: "Failed login attempt rate is {{ $value }} per second."
+
+      - alert: SuspiciousAPIActivity
+        expr: rate(api_requests_total{status="403"}[5m]) > 1
+        for: 5m
+        labels:
+          severity: warning
+          service: security
+        annotations:
+          summary: "Suspicious API activity detected"
+          description: "403 Forbidden response rate is {{ $value }} per second."
+
+      - alert: RateLimitExceeded
+        expr: rate(rate_limit_exceeded_total[5m]) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+          service: security
+        annotations:
+          summary: "Rate limit frequently exceeded"
+          description: "Rate limit exceeded rate is {{ $value }} per second."
+
+  # GPU Alerts (if GPU enabled)
+  - name: gpu.rules
+    rules:
+      - alert: GPUHighUtilization
+        expr: nvidia_gpu_utilization_gpu > 90
+        for: 10m
+        labels:
+          severity: warning
+          service: gpu
+        annotations:
+          summary: "High GPU utilization"
+          description: "GPU {{ $labels.uuid }} utilization is {{ $value }}%."
+
+      - alert: GPUHighTemperature
+        expr: nvidia_gpu_temperature_celsius > 80
+        for: 5m
+        labels:
+          severity: warning
+          service: gpu
+        annotations:
+          summary: "High GPU temperature"
+          description: "GPU {{ $labels.uuid }} temperature is {{ $value }}°C."
+
+      - alert: GPUMemoryHigh
+        expr: nvidia_gpu_memory_used_bytes / nvidia_gpu_memory_total_bytes * 100 > 90
+        for: 10m
+        labels:
+          severity: warning
+          service: gpu
+        annotations:
+          summary: "High GPU memory usage"
+          description: "GPU {{ $labels.uuid }} memory usage is {{ $value }}%."

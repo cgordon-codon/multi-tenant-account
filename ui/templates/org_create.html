@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+
+{% block title %}Create Organization - Multi-Tenant SaaS Platform{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0">
+                    <i class="fas fa-plus"></i> Create New Organization
+                </h4>
+            </div>
+            <div class="card-body">
+                <form method="POST" id="orgCreateForm">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                    <div class="mb-3">
+                        <label for="name" class="form-label">
+                            <i class="fas fa-building"></i> Organization Name *
+                        </label>
+                        <input type="text" 
+                               class="form-control" 
+                               id="name" 
+                               name="name" 
+                               required 
+                               minlength="2"
+                               maxlength="100"
+                               placeholder="Enter organization name"
+                               value="{{ request.form.name if request.form.name }}">
+                        <div class="form-text">
+                            This will be the display name for the organization (2-100 characters)
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="domain" class="form-label">
+                            <i class="fas fa-globe"></i> Custom Domain (Optional)
+                        </label>
+                        <input type="text" 
+                               class="form-control" 
+                               id="domain" 
+                               name="domain" 
+                               pattern="^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
+                               placeholder="example.com"
+                               value="{{ request.form.domain if request.form.domain }}">
+                        <div class="form-text">
+                            Optional custom domain for the organization (e.g., company.com)
+                        </div>
+                    </div>
+                    
+                    <div class="alert alert-info">
+                        <h6><i class="fas fa-info-circle"></i> What happens next?</h6>
+                        <ul class="mb-0 small">
+                            <li>A unique API key and secret will be generated</li>
+                            <li>The organization will be created in the database</li>
+                            <li>You'll see the API credentials (save them securely!)</li>
+                            <li>The secret will only be shown once for security</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary" id="submitBtn">
+                            <i class="fas fa-plus"></i> Create Organization
+                        </button>
+                        <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline-secondary">
+                            <i class="fas fa-arrow-left"></i> Back to Dashboard
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row justify-content-center mt-4">
+    <div class="col-md-8 col-lg-6">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-shield-alt"></i> Security Information</h6>
+            </div>
+            <div class="card-body">
+                <div class="small">
+                    <p><strong>API Key Generation:</strong></p>
+                    <ul>
+                        <li>Each organization gets a unique API key and secret</li>
+                        <li>The API key is used for identification</li>
+                        <li>The API secret is used for authentication</li>
+                        <li>Both are required to access the organization's data</li>
+                    </ul>
+                    
+                    <p><strong>Security Best Practices:</strong></p>
+                    <ul>
+                        <li>Store the API secret securely</li>
+                        <li>Never share credentials in plain text</li>
+                        <li>Use environment variables for storage</li>
+                        <li>Regenerate credentials if compromised</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('orgCreateForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const nameInput = document.getElementById('name');
+    const domainInput = document.getElementById('domain');
+    
+    // Focus on name field
+    nameInput.focus();
+    
+    // Form validation
+    form.addEventListener('submit', function(e) {
+        let isValid = true;
+        
+        // Validate name
+        if (nameInput.value.trim().length < 2) {
+            showFieldError(nameInput, 'Organization name must be at least 2 characters');
+            isValid = false;
+        } else {
+            clearFieldError(nameInput);
+        }
+        
+        // Validate domain if provided
+        if (domainInput.value.trim()) {
+            const domainPattern = /^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+            if (!domainPattern.test(domainInput.value.trim())) {
+                showFieldError(domainInput, 'Please enter a valid domain (e.g., example.com)');
+                isValid = false;
+            } else {
+                clearFieldError(domainInput);
+            }
+        } else {
+            clearFieldError(domainInput);
+        }
+        
+        if (!isValid) {
+            e.preventDefault();
+            return;
+        }
+        
+        // Show loading state
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Creating Organization...';
+        submitBtn.disabled = true;
+    });
+    
+    // Real-time validation
+    nameInput.addEventListener('input', function() {
+        if (this.value.trim().length >= 2) {
+            clearFieldError(this);
+        }
+    });
+    
+    domainInput.addEventListener('input', function() {
+        if (!this.value.trim()) {
+            clearFieldError(this);
+            return;
+        }
+        
+        const domainPattern = /^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+        if (domainPattern.test(this.value.trim())) {
+            clearFieldError(this);
+        }
+    });
+    
+    function showFieldError(field, message) {
+        clearFieldError(field);
+        field.classList.add('is-invalid');
+        
+        const errorDiv = document.createElement('div');
+        errorDiv.className = 'invalid-feedback';
+        errorDiv.textContent = message;
+        field.parentNode.appendChild(errorDiv);
+    }
+    
+    function clearFieldError(field) {
+        field.classList.remove('is-invalid');
+        const errorDiv = field.parentNode.querySelector('.invalid-feedback');
+        if (errorDiv) {
+            errorDiv.remove();
+        }
+    }
+});
+</script>
+{% endblock %}

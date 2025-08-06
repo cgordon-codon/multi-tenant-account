@@ -1,0 +1,109 @@
+# Comprehensive Test Dependencies for Multi-Tenant SaaS Application
+
+# Core testing framework
+pytest>=7.4.0                    # Main testing framework
+pytest-asyncio>=0.21.0           # Async test support
+pytest-timeout>=2.1.0            # Test timeout handling
+pytest-mock>=3.11.0              # Mocking utilities
+pytest-freezegun>=0.4.0          # Time freezing for tests
+
+# Test execution and reporting
+pytest-cov>=4.0.0                # Coverage reporting with branch coverage
+pytest-xdist>=3.3.0              # Parallel test execution
+pytest-html>=3.2.0               # HTML test reports
+pytest-json-report>=1.5.0        # JSON test reports
+pytest-benchmark>=4.0.0          # Performance benchmarking
+pytest-profiling>=1.7.0          # Code profiling during tests
+pytest-memray>=1.0.0             # Memory profiling
+pytest-order>=1.1.0              # Test execution order control
+
+# Advanced testing features
+pytest-rerunfailures>=12.0       # Rerun failed tests
+pytest-flake8>=1.1.0             # Code quality checks
+pytest-mypy>=0.10.0              # Type checking integration
+pytest-security>=0.1.0           # Security testing utilities
+pytest-icdiff>=0.6               # Better diff output
+
+# HTTP and API testing
+requests>=2.31.0                 # HTTP client for API testing
+httpx>=0.24.0                    # Async HTTP client
+responses>=0.23.0                # HTTP request mocking
+freezegun>=1.2.0                 # Time manipulation for testing
+
+# Database testing
+psycopg2-binary>=2.9.0           # PostgreSQL adapter
+SQLAlchemy>=2.0.0                # ORM for database operations
+alembic>=1.12.0                  # Database migrations
+sqlalchemy-utils>=0.41.0         # Database testing utilities
+pytest-postgresql>=5.0.0         # PostgreSQL test fixtures
+
+# Browser automation and E2E testing
+playwright>=1.39.0               # Modern browser automation (preferred)
+selenium>=4.15.0                 # Alternative browser automation
+webdriver-manager>=4.0.0         # Automatic WebDriver management
+pytest-playwright>=0.4.0         # Playwright pytest integration
+
+# Security testing
+PyJWT>=2.8.0                     # JWT token handling
+cryptography>=41.0.0             # Cryptographic operations
+passlib>=1.7.4                   # Password hashing utilities
+bcrypt>=4.0.0                    # Password hashing
+safety>=2.3.0                    # Security vulnerability scanner
+
+# Performance and load testing
+locust>=2.17.0                   # Load testing framework
+pytest-benchmark>=4.0.0          # Performance benchmarking
+psutil>=5.9.0                    # System monitoring
+memory-profiler>=0.61.0          # Memory usage profiling
+
+# Data generation and testing utilities
+Faker>=19.0.0                    # Test data generation
+factory-boy>=3.3.0               # Test fixture factories
+hypothesis>=6.88.0               # Property-based testing
+mimesis>=11.1.0                  # Additional fake data generation
+
+# File and data manipulation
+pandas>=2.1.0                    # Data manipulation for testing
+openpyxl>=3.1.0                  # Excel file testing
+pytest-datadir>=1.4.0            # Test data directory management
+filetype>=1.2.0                  # File type detection
+
+# Mock and test utilities
+responses>=0.23.0                # HTTP response mocking
+freezegun>=1.2.0                 # Time manipulation
+pytest-mock>=3.11.0              # Enhanced mocking
+respx>=0.20.0                    # HTTPX request mocking
+
+# Container and infrastructure testing
+docker>=6.1.0                    # Docker Python SDK
+testcontainers>=3.7.0            # Container-based testing
+pytest-docker>=2.0.0             # Docker integration for pytest
+
+# Async and WebSocket testing
+websockets>=11.0.0               # WebSocket testing
+aioredis>=2.0.0                  # Async Redis testing
+asyncio-mqtt>=0.13.0             # MQTT testing utilities
+
+# Quality and linting (development)
+black>=23.0.0                    # Code formatting
+isort>=5.12.0                    # Import sorting
+flake8>=6.0.0                    # Code linting
+mypy>=1.5.0                      # Type checking
+bandit>=1.7.0                    # Security linting
+
+# Reporting and documentation
+allure-pytest>=2.13.0            # Allure test reporting
+pytest-sugar>=0.9.0              # Better test output
+pytest-clarity>=1.0.0            # Better assertion output
+pytest-emoji>=0.2.0              # Emoji in test output
+
+# Environment and configuration
+python-dotenv>=1.0.0             # Environment variable management
+pydantic>=2.4.0                  # Data validation
+click>=8.1.0                     # CLI utilities
+rich>=13.0.0                     # Rich terminal output
+
+# Development utilities
+ipython>=8.0.0                   # Interactive debugging
+ipdb>=0.13.0                     # Enhanced debugger
+pytest-pudb>=0.7.0               # Visual debugger integration

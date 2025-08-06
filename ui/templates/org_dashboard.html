@@ -1,0 +1,257 @@
+{% extends "base.html" %}
+
+{% block title %}Organization Dashboard - Multi-Tenant SaaS Platform{% endblock %}
+
+{% block head %}
+<style>
+    body { background: var(--surface-light); }
+    .dashboard-wrapper { background: var(--surface-light); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="fas fa-building"></i> Organization Dashboard</h2>
+    <div class="d-flex gap-2">
+        <button class="btn btn-outline-secondary" data-refresh onclick="refreshDashboard()">
+            <i class="fas fa-sync-alt"></i> Refresh
+        </button>
+        <a href="{{ url_for('user_create') }}" class="btn btn-primary">
+            <i class="fas fa-user-plus"></i> Add User
+        </a>
+    </div>
+</div>
+
+<!-- Enhanced Stats Cards with Counters -->
+<div class="row mb-4">
+    <div class="col-md-3 mb-3">
+        <div class="card status-card h-100">
+            <div class="card-body text-center">
+                <div class="status-icon text-primary mb-3">
+                    <i class="fas fa-users fa-2x"></i>
+                </div>
+                <h3 class="counter-value" data-counter="{{ stats.total_users if stats else 24 }}">0</h3>
+                <p class="text-muted mb-0">Total Users</p>
+                <div class="progress mt-2" style="height: 4px;">
+                    <div class="progress-bar bg-primary" data-progress="75"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3 mb-3">
+        <div class="card status-card h-100">
+            <div class="card-body text-center">
+                <div class="status-icon text-success mb-3">
+                    <i class="fas fa-user-check fa-2x"></i>
+                </div>
+                <h3 class="counter-value" data-counter="{{ (stats.recent_users | selectattr('is_active') | list | length) if stats else 18 }}">0</h3>
+                <p class="text-muted mb-0">Active Users</p>
+                <div class="progress mt-2" style="height: 4px;">
+                    <div class="progress-bar bg-success" data-progress="85"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 mb-3">
+        <div class="card status-card h-100">
+            <div class="card-body text-center">
+                <div class="status-icon text-info mb-3">
+                    <i class="fas fa-database fa-2x"></i>
+                </div>
+                <h3 class="counter-value" data-counter="1247">0</h3>
+                <p class="text-muted mb-0">Records Generated</p>
+                <div class="progress mt-2" style="height: 4px;">
+                    <div class="progress-bar bg-info" data-progress="60"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 mb-3">
+        <div class="card status-card h-100">
+            <div class="card-body text-center">
+                <div class="status-icon text-warning mb-3">
+                    <i class="fas fa-chart-line fa-2x"></i>
+                </div>
+                <h3 class="counter-value" data-counter="98.7">0</h3>
+                <p class="text-muted mb-0">Uptime %</p>
+                <div class="progress mt-2" style="height: 4px;">
+                    <div class="progress-bar bg-warning" data-progress="98"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="row mb-4">
+    <div class="col-lg-6">
+        <div class="card shadow">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-tasks"></i> Quick Actions
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('user_create') }}" class="btn btn-outline-primary">
+                        <i class="fas fa-user-plus"></i> Add New User
+                    </a>
+                    <a href="{{ url_for('user_list') }}" class="btn btn-outline-info">
+                        <i class="fas fa-users"></i> View All Users
+                    </a>
+                    <button class="btn btn-outline-secondary" onclick="refreshStats()">
+                        <i class="fas fa-sync-alt"></i> Refresh Statistics
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card shadow">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-chart-line"></i> Account Information
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="small">
+                    <strong>API Authentication:</strong> <span class="badge bg-success">Connected</span><br>
+                    <strong>Total Users:</strong> {{ stats.total_users }}<br>
+                    <strong>Last Activity:</strong> <span id="lastActivity">Just now</span><br>
+                    <strong>Data Access:</strong> Tenant-isolated
+                </div>
+                
+                <hr>
+                
+                <div class="alert alert-info small mb-0">
+                    <i class="fas fa-info-circle"></i>
+                    <strong>Note:</strong> All data shown is specific to your organization and completely isolated from other tenants.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Users -->
+{% if stats.recent_users %}
+<div class="row">
+    <div class="col-12">
+        <div class="card shadow">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-users"></i> Recent Users
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover data-table-enhanced" data-sortable data-filterable data-pagination data-page-size="5">
+                        <thead>
+                            <tr>
+                                <th>Email</th>
+                                <th>Name</th>
+                                <th>Status</th>
+                                <th data-filter-type="date">Created</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for user in stats.recent_users %}
+                            <tr>
+                                <td>
+                                    <i class="fas fa-user"></i> {{ user.email }}
+                                </td>
+                                <td>
+                                    {% if user.first_name or user.last_name %}
+                                        {{ user.first_name }} {{ user.last_name }}
+                                    {% else %}
+                                        <span class="text-muted">Not specified</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if user.is_active %}
+                                        <span class="badge bg-success">Active</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">Inactive</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <small class="text-muted">
+                                        {{ user.created_at.strftime('%Y-%m-%d %H:%M') if user.created_at else 'Unknown' }}
+                                    </small>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                
+                {% if stats.total_users > 5 %}
+                <div class="text-center mt-3">
+                    <a href="{{ url_for('user_list') }}" class="btn btn-outline-primary">
+                        <i class="fas fa-list"></i> View All {{ stats.total_users }} Users
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="row">
+    <div class="col-12">
+        <div class="card shadow">
+            <div class="card-body text-center py-5">
+                <i class="fas fa-users fa-3x text-muted mb-3"></i>
+                <h5 class="text-muted">No Users Yet</h5>
+                <p class="text-muted">Start by creating your first user account.</p>
+                <a href="{{ url_for('user_create') }}" class="btn btn-primary">
+                    <i class="fas fa-user-plus"></i> Create First User
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function refreshDashboard() {
+    if (window.dashboardManager) {
+        window.dashboardManager.refreshDashboard(event.target);
+    } else {
+        // Fallback
+        window.location.reload();
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Mark as dashboard page for navigation
+    document.body.classList.add('dashboard-page');
+    
+    // Update last activity timestamp
+    function updateLastActivity() {
+        const lastActivityElement = document.getElementById('lastActivity');
+        if (lastActivityElement) {
+            const now = new Date();
+            lastActivityElement.textContent = now.toLocaleTimeString();
+        }
+    }
+    
+    // Update every minute
+    setInterval(updateLastActivity, 60000);
+    updateLastActivity();
+    
+    // Setup dashboard enhancements
+    setTimeout(() => {
+        // Re-initialize components for dynamically loaded content
+        if (window.dataTableManager) {
+            window.dataTableManager.setupDataTables();
+        }
+    }, 500);
+});
+</script>
+{% endblock %}

@@ -1,0 +1,583 @@
+# Production Docker Compose Configuration
+# Multi-tenant SaaS Platform - Production Ready
+# Includes security hardening, scaling, monitoring, and high availability
+version: '3.8'
+
+services:
+  # PostgreSQL Master Database
+  postgres-master:
+    image: postgres:15-alpine
+    container_name: saas-postgres-master
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+      POSTGRES_REPLICATION_USER: ${POSTGRES_REPLICATION_USER:-replicator}
+      POSTGRES_REPLICATION_PASSWORD: ${POSTGRES_REPLICATION_PASSWORD}
+    volumes:
+      - postgres_master_data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d
+      - ./docker/config/postgres/postgresql-master.conf:/etc/postgresql/postgresql.conf
+      - ./docker/config/postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf
+    networks:
+      - saas-backend
+    command: 
+      - postgres
+      - -c
+      - config_file=/etc/postgresql/postgresql.conf
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 4G
+        reservations:
+          cpus: '1.0'  
+          memory: 2G
+      restart_policy:
+        condition: unless-stopped
+        delay: 5s
+        max_attempts: 3
+      placement:
+        constraints:
+          - node.role == manager
+
+  # PostgreSQL Read Replica
+  postgres-replica:
+    image: postgres:15-alpine
+    container_name: saas-postgres-replica
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_MASTER_SERVICE: postgres-master
+      POSTGRES_REPLICATION_USER: ${POSTGRES_REPLICATION_USER:-replicator}
+      POSTGRES_REPLICATION_PASSWORD: ${POSTGRES_REPLICATION_PASSWORD}
+    volumes:
+      - postgres_replica_data:/var/lib/postgresql/data
+      - ./docker/config/postgres/postgresql-replica.conf:/etc/postgresql/postgresql.conf
+      - ./docker/config/postgres/recovery.conf:/etc/postgresql/recovery.conf
+    networks:
+      - saas-backend
+    depends_on:
+      postgres-master:
+        condition: service_healthy
+    command: 
+      - postgres
+      - -c
+      - config_file=/etc/postgresql/postgresql.conf
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 3G
+        reservations:
+          cpus: '0.5'
+          memory: 1G
+      restart_policy:
+        condition: unless-stopped
+
+  # Redis Cluster
+  redis-master:
+    image: redis:7-alpine
+    container_name: saas-redis-master
+    command: >
+      redis-server 
+      --requirepass ${REDIS_PASSWORD}
+      --masterauth ${REDIS_PASSWORD}
+      --appendonly yes
+      --appendfsync everysec
+      --save 900 1
+      --save 300 10
+      --save 60 10000
+      --maxmemory 2gb
+      --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_master_data:/data
+      - ./docker/config/redis/redis-master.conf:/usr/local/etc/redis/redis.conf
+    networks:
+      - saas-backend
+    healthcheck:
+      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 1G
+      restart_policy:
+        condition: unless-stopped
+
+  # Backend API Service (Multiple Replicas)
+  backend:
+    image: ${DOCKER_REGISTRY:-saas}/backend:${IMAGE_TAG:-latest}
+    environment:
+      # Application
+      ENVIRONMENT: production
+      DEBUG: "false"
+      HOST: 0.0.0.0
+      PORT: 8000
+      WORKERS: 4
+      
+      # Database
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-master:5432/${POSTGRES_DB}
+      ASYNC_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-master:5432/${POSTGRES_DB}
+      READ_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-replica:5432/${POSTGRES_DB}
+      
+      # Redis
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis-master:6379/0
+      
+      # Security
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS}
+      
+      # Features
+      ENABLE_ADVANCED_ANALYTICS: "true"
+      ENABLE_WEBHOOKS: "true"
+      DOCS_ENABLED: "false"
+      
+      # Monitoring
+      LOG_LEVEL: INFO
+      ENABLE_METRICS: "true"
+      ENABLE_AUDIT_LOG: "true"
+      ENABLE_TRACING: "true"
+      JAEGER_ENDPOINT: http://jaeger:14268/api/traces
+      
+      # Performance
+      DB_POOL_SIZE: 20
+      DB_MAX_OVERFLOW: 10
+      CACHE_TTL_SECONDS: 3600
+      
+      # External Services
+      EMAIL_SMTP_HOST: ${EMAIL_SMTP_HOST}
+      EMAIL_SMTP_PORT: ${EMAIL_SMTP_PORT}
+      EMAIL_SMTP_USER: ${EMAIL_SMTP_USER}
+      EMAIL_SMTP_PASSWORD: ${EMAIL_SMTP_PASSWORD}
+      EMAIL_FROM_ADDRESS: ${EMAIL_FROM_ADDRESS}
+      
+      # Object Storage
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY: ${MINIO_ROOT_USER}
+      S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+      S3_BUCKET: ${S3_BUCKET:-saas-storage}
+    volumes:
+      - backend_cache:/app/.cache
+      - ./logs:/app/logs
+    networks:
+      - saas-backend
+      - saas-frontend
+    depends_on:
+      postgres-master:
+        condition: service_healthy
+      redis-master:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 45s
+    deploy:
+      replicas: 3
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 1G
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+      update_config:
+        parallelism: 1
+        delay: 10s
+        failure_action: rollback
+        order: start-first
+      rollback_config:
+        parallelism: 1
+        delay: 5s
+
+  # GPU-enabled Backend Service (Optional)
+  backend-gpu:
+    image: ${DOCKER_REGISTRY:-saas}/backend-gpu:${IMAGE_TAG:-latest}
+    environment:
+      # Same as backend but with GPU settings
+      ENVIRONMENT: production
+      DEBUG: "false"
+      HOST: 0.0.0.0
+      PORT: 8000
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-master:5432/${POSTGRES_DB}
+      ASYNC_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-master:5432/${POSTGRES_DB}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis-master:6379/0
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      ENABLE_GPU: "true"
+      CUDA_VISIBLE_DEVICES: "0"
+      TORCH_CUDA_ARCH_LIST: "7.0 7.5 8.0 8.6"
+      SDV_CACHE_DIR: /app/.cache/sdv
+    volumes:
+      - backend_gpu_cache:/app/.cache
+      - ./logs:/app/logs
+    networks:
+      - saas-backend
+    depends_on:
+      postgres-master:
+        condition: service_healthy
+      redis-master:
+        condition: service_healthy
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 8G
+        reservations:
+          cpus: '1.0'
+          memory: 4G
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+      restart_policy:
+        condition: on-failure
+      placement:
+        constraints:
+          - node.labels.gpu == true
+    profiles:
+      - gpu
+
+  # Nginx Load Balancer and Reverse Proxy
+  nginx:
+    image: nginx:alpine
+    volumes:
+      - ./docker/config/nginx/prod.conf:/etc/nginx/nginx.conf
+      - ./docker/config/nginx/ssl:/etc/nginx/ssl
+      - ./docker/config/nginx/dhparam.pem:/etc/nginx/dhparam.pem
+      - nginx_cache:/var/cache/nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    networks:
+      - saas-frontend
+      - saas-backend
+    depends_on:
+      - backend
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+        reservations:
+          cpus: '0.2'
+          memory: 256M
+      restart_policy:
+        condition: unless-stopped
+      placement:
+        constraints:
+          - node.role == manager
+
+  # Prometheus for Metrics Collection
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./docker/config/prometheus/prometheus-prod.yml:/etc/prometheus/prometheus.yml
+      - ./docker/config/prometheus/rules:/etc/prometheus/rules
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=30d'
+      - '--storage.tsdb.retention.size=10GB'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--web.enable-lifecycle'
+      - '--web.enable-admin-api'
+    networks:
+      - saas-monitoring
+      - saas-backend
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 1G
+      restart_policy:
+        condition: unless-stopped
+
+  # Grafana for Monitoring Dashboards
+  grafana:
+    image: grafana/grafana:latest
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: https://${DOMAIN}/grafana
+      GF_SECURITY_COOKIE_SECURE: "true"
+      GF_SECURITY_COOKIE_SAMESITE: "strict"
+      GF_SESSION_COOKIE_SECURE: "true"
+      GF_SMTP_ENABLED: "true"
+      GF_SMTP_HOST: ${EMAIL_SMTP_HOST}:${EMAIL_SMTP_PORT}
+      GF_SMTP_USER: ${EMAIL_SMTP_USER}
+      GF_SMTP_PASSWORD: ${EMAIL_SMTP_PASSWORD}
+      GF_SMTP_FROM_ADDRESS: ${EMAIL_FROM_ADDRESS}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./docker/config/grafana/dashboards:/etc/grafana/provisioning/dashboards
+      - ./docker/config/grafana/datasources:/etc/grafana/provisioning/datasources
+    networks:
+      - saas-monitoring
+      - saas-frontend
+    depends_on:
+      - prometheus
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 1G
+        reservations:
+          cpus: '0.2'
+          memory: 512M
+      restart_policy:
+        condition: unless-stopped
+
+  # ElasticSearch Cluster
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    environment:
+      - node.name=elasticsearch
+      - cluster.name=saas-logs
+      - discovery.type=single-node
+      - bootstrap.memory_lock=true
+      - xpack.security.enabled=true
+      - xpack.security.authc.basic.enabled=true
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD}
+      - "ES_JAVA_OPTS=-Xms2g -Xmx2g"
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    networks:
+      - saas-logging
+    healthcheck:
+      test: ["CMD-SHELL", "curl -u elastic:${ELASTIC_PASSWORD} -f http://localhost:9200/_health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 4G
+        reservations:
+          cpus: '1.0'
+          memory: 2G
+      restart_policy:
+        condition: unless-stopped
+
+  # Logstash for Log Processing
+  logstash:
+    image: docker.elastic.co/logstash/logstash:8.11.0
+    environment:
+      - "LS_JAVA_OPTS=-Xms1g -Xmx1g"
+      - ELASTICSEARCH_PASSWORD=${ELASTIC_PASSWORD}
+    volumes:
+      - ./docker/config/logstash/pipeline:/usr/share/logstash/pipeline
+      - ./docker/config/logstash/config/logstash.yml:/usr/share/logstash/config/logstash.yml
+      - ./logs:/logs:ro
+    networks:
+      - saas-logging
+      - saas-backend
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 1G
+      restart_policy:
+        condition: unless-stopped
+
+  # Jaeger for Distributed Tracing
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+      SPAN_STORAGE_TYPE: elasticsearch
+      ES_SERVER_URLS: http://elasticsearch:9200
+      ES_USERNAME: elastic
+      ES_PASSWORD: ${ELASTIC_PASSWORD}
+    networks:
+      - saas-monitoring
+      - saas-logging
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 1G
+      restart_policy:
+        condition: unless-stopped
+
+  # MinIO for S3-compatible Object Storage
+  minio:
+    image: minio/minio:latest
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_BROWSER_REDIRECT_URL: https://${DOMAIN}/minio
+    volumes:
+      - minio_data:/data
+    networks:
+      - saas-backend
+      - saas-frontend
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 1G
+      restart_policy:
+        condition: unless-stopped
+
+  # Backup Service
+  backup:
+    image: ${DOCKER_REGISTRY:-saas}/backup:${IMAGE_TAG:-latest}
+    environment:
+      POSTGRES_HOST: postgres-master
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY: ${MINIO_ROOT_USER}
+      S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+      S3_BUCKET: backups
+      BACKUP_SCHEDULE: "0 2 * * *"  # Daily at 2 AM
+      BACKUP_RETENTION_DAYS: 30
+    volumes:
+      - ./docker/scripts/backup.sh:/app/backup.sh
+      - backup_temp:/tmp/backups
+    networks:
+      - saas-backend
+    depends_on:
+      postgres-master:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 1G
+      restart_policy:
+        condition: unless-stopped
+      placement:
+        constraints:
+          - node.role == manager
+
+networks:
+  saas-frontend:
+    driver: overlay
+    attachable: true
+    ipam:
+      config:
+        - subnet: 172.21.0.0/16
+  
+  saas-backend:
+    driver: overlay
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.22.0.0/16
+  
+  saas-monitoring:
+    driver: overlay
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.23.0.0/16
+  
+  saas-logging:
+    driver: overlay
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.24.0.0/16
+
+volumes:
+  postgres_master_data:
+    driver: local
+  postgres_replica_data:
+    driver: local
+  redis_master_data:
+    driver: local
+  backend_cache:
+    driver: local
+  backend_gpu_cache:
+    driver: local
+  nginx_cache:
+    driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local
+  elasticsearch_data:
+    driver: local
+  minio_data:
+    driver: local
+  backup_temp:
+    driver: local
+
+# Configuration for Docker Swarm deployment
+configs:
+  nginx_config:
+    file: ./docker/config/nginx/prod.conf
+  prometheus_config:
+    file: ./docker/config/prometheus/prometheus-prod.yml
+
+secrets:
+  postgres_password:
+    external: true
+  jwt_secret_key:
+    external: true
+  grafana_password:
+    external: true
+  elastic_password:
+    external: true

@@ -1,0 +1,294 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database - Production Configuration
+  db:
+    image: postgres:15-alpine
+    container_name: saas_db_prod
+    restart: always
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --locale=C"
+    ports:
+      - "127.0.0.1:5432:5432"  # Bind to localhost only
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - postgres_backup:/backup
+      - ./../../db/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - saas_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # FastAPI Backend Service - Production Configuration  
+  backend:
+    build:
+      context: ./../../backend
+      dockerfile: Dockerfile
+      target: production
+    container_name: saas_backend_prod
+    restart: always
+    environment:
+      # Database Configuration
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      ASYNC_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      
+      # Application Configuration
+      SECRET_KEY: ${SECRET_KEY}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      ENVIRONMENT: production
+      DEBUG: false
+      
+      # Admin Configuration
+      ADMIN_USERNAME: ${ADMIN_USERNAME}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      
+      # Security Configuration
+      PASSWORD_MIN_LENGTH: 12
+      PASSWORD_REQUIRE_UPPERCASE: true
+      PASSWORD_REQUIRE_LOWERCASE: true
+      PASSWORD_REQUIRE_NUMBERS: true
+      PASSWORD_REQUIRE_SPECIAL: true
+      
+      # API Security
+      API_KEY_LENGTH: 64
+      API_SECRET_LENGTH: 128
+      API_RATE_LIMIT_PER_MINUTE: 60
+      
+      # Session Configuration
+      SESSION_TIMEOUT_MINUTES: 60
+      ACCESS_TOKEN_EXPIRE_MINUTES: 60
+      
+      # Feature Flags
+      ENABLE_USER_REGISTRATION: ${ENABLE_USER_REGISTRATION:-true}
+      ENABLE_AUDIT_LOG: true
+      ENABLE_RLS: true
+      
+      # CORS Settings - Production Domains Only
+      CORS_ALLOW_ORIGINS: https://${DOMAIN},https://www.${DOMAIN}
+      
+      # Redis Configuration
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "127.0.0.1:8000:8000"  # Bind to localhost only
+    volumes:
+      - backend_logs:/app/logs
+      - backend_uploads:/app/uploads
+    networks:
+      - saas_network
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '1.0'
+        reservations:
+          memory: 512M
+          cpus: '0.5'
+
+  # Flask UI Service - Production Configuration
+  ui:
+    build:
+      context: ./../../ui
+      dockerfile: docker/Dockerfile
+      target: production
+    container_name: saas_ui_prod
+    restart: always
+    environment:
+      FLASK_ENV: production
+      FLASK_DEBUG: 0
+      
+      # Backend API Configuration  
+      BACKEND_API_URL: http://backend:8000
+      API_BASE_URL: https://${DOMAIN}
+      
+      # Security
+      SECRET_KEY: ${UI_SECRET_KEY}
+      UI_SECRET_KEY: ${UI_SECRET_KEY}
+      
+      # Admin Configuration
+      ADMIN_USERNAME: ${ADMIN_USERNAME}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH}
+      
+      # Session Configuration
+      SESSION_TIMEOUT_MINUTES: 60
+      SESSION_COOKIE_SECURE: true
+      SESSION_COOKIE_HTTPONLY: true
+      SESSION_COOKIE_SAMESITE: Lax
+      
+      # Environment
+      ENVIRONMENT: production
+      
+      # Redis Configuration
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_DB: 1
+      
+      # Feature Flags
+      ENABLE_REALTIME: true
+      ENABLE_ANALYTICS: true
+      ENABLE_SDV: true
+    ports:
+      - "127.0.0.1:5001:5000"  # Bind to localhost only
+    volumes:
+      - ui_logs:/app/logs
+      - ui_uploads:/app/uploads
+    networks:
+      - saas_network
+    depends_on:
+      backend:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+        reservations:
+          memory: 256M
+          cpus: '0.25'
+
+  # Redis for caching and sessions - Production Configuration
+  redis:
+    image: redis:7-alpine
+    container_name: saas_redis_prod
+    restart: always
+    ports:
+      - "127.0.0.1:6379:6379"  # Bind to localhost only
+    volumes:
+      - redis_data:/data
+      - redis_logs:/var/log/redis
+    networks:
+      - saas_network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    command: >
+      redis-server 
+      --appendonly yes 
+      --maxmemory 256mb 
+      --maxmemory-policy allkeys-lru
+      --save 900 1
+      --save 300 10 
+      --save 60 10000
+      --requirepass ${REDIS_PASSWORD:-}
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.25'
+        reservations:
+          memory: 128M
+          cpus: '0.1'
+
+  # Nginx reverse proxy (optional, can use external nginx)
+  nginx:
+    image: nginx:alpine
+    container_name: saas_nginx_prod
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - nginx_logs:/var/log/nginx
+    networks:
+      - saas_network
+    depends_on:
+      - backend
+      - ui
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  saas_network:
+    driver: bridge
+    name: saas_network_prod
+    ipam:
+      driver: default
+      config:
+        - subnet: 172.20.0.0/16
+
+volumes:
+  postgres_data:
+    name: saas_postgres_data_prod
+    driver: local
+  postgres_backup:
+    name: saas_postgres_backup_prod
+    driver: local
+  redis_data:
+    name: saas_redis_data_prod
+    driver: local
+  redis_logs:
+    name: saas_redis_logs_prod
+    driver: local
+  backend_logs:
+    name: saas_backend_logs_prod
+    driver: local
+  backend_uploads:
+    name: saas_backend_uploads_prod
+    driver: local
+  ui_logs:
+    name: saas_ui_logs_prod
+    driver: local
+  ui_uploads:
+    name: saas_ui_uploads_prod
+    driver: local
+  nginx_logs:
+    name: saas_nginx_logs_prod
+    driver: local

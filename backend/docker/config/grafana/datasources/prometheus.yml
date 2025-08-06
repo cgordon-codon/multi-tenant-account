@@ -1,0 +1,100 @@
+# Grafana Datasource Configuration
+# Automatically provisions Prometheus as a data source
+
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: true
+    basicAuth: false
+    withCredentials: false
+    jsonData:
+      httpMethod: POST
+      keepCookies: []
+      timeInterval: 15s
+      queryTimeout: 60s
+      defaultRegion: us-east-1
+      customQueryParameters: ''
+      manageAlerts: true
+      alertmanagerUid: ''
+    secureJsonData: {}
+    version: 1
+    uid: prometheus-uid
+
+  - name: Prometheus (GPU Metrics)
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: false
+    editable: true
+    basicAuth: false
+    withCredentials: false
+    jsonData:
+      httpMethod: POST
+      keepCookies: []
+      timeInterval: 15s
+      queryTimeout: 60s
+      exemplarTraceIdDestinations:
+        - name: Jaeger
+          datasourceUid: jaeger-uid
+          urlDisplayLabel: 'View in Jaeger'
+    secureJsonData: {}
+    version: 1
+    uid: prometheus-gpu-uid
+
+  - name: Jaeger
+    type: jaeger
+    access: proxy
+    url: http://jaeger:16686
+    isDefault: false
+    editable: true
+    basicAuth: false
+    withCredentials: false
+    jsonData:
+      tracesToLogs:
+        datasourceUid: loki-uid
+        tags: ['job', 'instance', 'pod', 'namespace']
+        mappedTags: [
+          { key: 'service_name', value: 'service' }
+        ]
+        mapTagNamesEnabled: false
+        spanStartTimeShift: '1h'
+        spanEndTimeShift: '1h'
+        filterByTraceID: false
+        filterBySpanID: false
+    secureJsonData: {}
+    version: 1
+    uid: jaeger-uid
+
+  - name: ElasticSearch Logs
+    type: elasticsearch
+    access: proxy
+    url: http://elasticsearch:9200
+    isDefault: false
+    editable: true
+    basicAuth: true
+    basicAuthUser: elastic
+    secureJsonData:
+      basicAuthPassword: elastic_password
+    jsonData:
+      index: 'logstash-*'
+      timeField: '@timestamp'
+      esVersion: '8.0.0'
+      maxConcurrentShardRequests: 5
+      logMessageField: 'message'
+      logLevelField: 'level'
+    version: 1
+    uid: elasticsearch-uid
+
+  # Test Data Source for development
+  - name: TestData
+    type: testdata
+    access: proxy
+    isDefault: false
+    editable: true
+    version: 1
+    uid: testdata-uid

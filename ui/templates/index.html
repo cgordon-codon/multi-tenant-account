@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+
+{% block title %}Home - Multi-Tenant SaaS Platform{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8 mx-auto">
+        <div class="jumbotron bg-light p-5 rounded">
+            <h1 class="display-4">Welcome to Multi-Tenant SaaS Platform</h1>
+            <p class="lead">A scalable, secure, and modern multi-tenant SaaS application built with FastAPI and Flask.</p>
+            <hr class="my-4">
+            <p>Manage your organization's users, data, and resources with our comprehensive platform.</p>
+            
+            <div class="d-flex flex-wrap gap-2 justify-content-center">
+                {% if admin_logged_in %}
+                    <a class="btn btn-success btn-lg" href="{{ url_for('admin_dashboard') }}" role="button">
+                        <i class="fas fa-tachometer-alt"></i> Admin Dashboard
+                    </a>
+                {% elif org_logged_in %}
+                    <a class="btn btn-success btn-lg" href="{{ url_for('org_dashboard') }}" role="button">
+                        <i class="fas fa-tachometer-alt"></i> Organization Dashboard
+                    </a>
+                {% else %}
+                    <a class="btn btn-primary btn-lg" href="{{ url_for('admin_login') }}" role="button">
+                        <i class="fas fa-user-shield"></i> Admin Login
+                    </a>
+                    <a class="btn btn-outline-primary btn-lg" href="{{ url_for('org_login') }}" role="button">
+                        <i class="fas fa-sign-in-alt"></i> Organization Login
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-5">
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <i class="fas fa-shield-alt fa-3x text-primary mb-3"></i>
+                <h5 class="card-title">Secure</h5>
+                <p class="card-text">Enterprise-grade security with API key authentication and encrypted data storage.</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <i class="fas fa-expand-arrows-alt fa-3x text-success mb-3"></i>
+                <h5 class="card-title">Scalable</h5>
+                <p class="card-text">Built to scale with your business needs using modern cloud-native architecture.</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <i class="fas fa-users fa-3x text-info mb-3"></i>
+                <h5 class="card-title">Multi-Tenant</h5>
+                <p class="card-text">Complete tenant isolation with shared infrastructure for optimal resource utilization.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-heartbeat"></i> System Status</h5>
+            </div>
+            <div class="card-body">
+                <div id="status-loading">
+                    <i class="fas fa-spinner fa-spin"></i> Checking system status...
+                </div>
+                <div id="status-content" style="display: none;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-info-circle"></i> Quick Start Guide</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6><i class="fas fa-user-shield"></i> For Administrators</h6>
+                        <ol class="small">
+                            <li>Login with admin credentials (admin/admin123)</li>
+                            <li>Create organizations from the admin panel</li>
+                            <li>Provide API keys to organization users</li>
+                            <li>Monitor system health and usage</li>
+                        </ol>
+                    </div>
+                    <div class="col-md-6">
+                        <h6><i class="fas fa-building"></i> For Organizations</h6>
+                        <ol class="small">
+                            <li>Get API key and secret from administrator</li>
+                            <li>Login using organization credentials</li>
+                            <li>Manage your organization's users</li>
+                            <li>Access your tenant-specific data</li>
+                        </ol>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Check API status
+    fetch('/api/status')
+        .then(response => response.json())
+        .then(data => {
+            const statusContent = document.getElementById('status-content');
+            const statusLoading = document.getElementById('status-loading');
+            
+            let statusHtml = '<div class="row">';
+            
+            // Backend status
+            if (data.backend_api === 'healthy') {
+                statusHtml += '<div class="col-md-6"><span class="badge bg-success">Backend API: Online</span></div>';
+            } else {
+                statusHtml += '<div class="col-md-6"><span class="badge bg-danger">Backend API: Offline</span></div>';
+            }
+            
+            // UI status
+            statusHtml += '<div class="col-md-6"><span class="badge bg-success">UI Service: Online</span></div>';
+            statusHtml += '</div>';
+            
+            statusContent.innerHTML = statusHtml;
+            statusLoading.style.display = 'none';
+            statusContent.style.display = 'block';
+        })
+        .catch(error => {
+            const statusContent = document.getElementById('status-content');
+            const statusLoading = document.getElementById('status-loading');
+            
+            statusContent.innerHTML = '<div class="alert alert-warning">Unable to check system status</div>';
+            statusLoading.style.display = 'none';
+            statusContent.style.display = 'block';
+        });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,362 @@
+{% extends "base.html" %}
+
+{% block title %}Create User - Multi-Tenant SaaS Platform{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0">
+                    <i class="fas fa-user-plus"></i> Create New User
+                </h4>
+            </div>
+            <div class="card-body">
+                <form method="POST" id="userCreateForm" data-autosave="30000" class="form-wizard" data-wizard>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                    
+                    <!-- Step 1: Basic Information -->
+                    <div class="wizard-step" data-title="Basic Information">
+                        <h5 class="mb-3"><i class="fas fa-user"></i> Basic Information</h5>
+                        
+                        <div class="mb-3">
+                            <label for="email" class="form-label">
+                                <i class="fas fa-envelope"></i> Email Address *
+                            </label>
+                            <input type="email" 
+                                   class="form-control" 
+                                   id="email" 
+                                   name="email" 
+                                   required 
+                                   placeholder="user@example.com"
+                                   value="{{ request.form.email if request.form.email }}">
+                            <div class="form-text">
+                                This will be the user's login email address
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="first_name" class="form-label">
+                                    <i class="fas fa-user"></i> First Name
+                                </label>
+                                <input type="text" 
+                                       class="form-control" 
+                                       id="first_name" 
+                                       name="first_name" 
+                                       minlength="2"
+                                       maxlength="50"
+                                       placeholder="John"
+                                       value="{{ request.form.first_name if request.form.first_name }}">
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="last_name" class="form-label">
+                                    <i class="fas fa-user"></i> Last Name
+                                </label>
+                                <input type="text" 
+                                       class="form-control" 
+                                       id="last_name" 
+                                       name="last_name" 
+                                       minlength="2"
+                                       maxlength="50"
+                                       placeholder="Doe"
+                                       value="{{ request.form.last_name if request.form.last_name }}">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Step 2: Security Settings -->
+                    <div class="wizard-step" data-title="Security Settings">
+                        <h5 class="mb-3"><i class="fas fa-shield-alt"></i> Security Settings</h5>
+                        
+                        <div class="mb-3">
+                            <label for="password" class="form-label">
+                                <i class="fas fa-lock"></i> Password *
+                            </label>
+                            <div class="input-group">
+                                <input type="password" 
+                                       class="form-control" 
+                                       id="password" 
+                                       name="password" 
+                                       required 
+                                       minlength="8"
+                                       autocomplete="new-password"
+                                       placeholder="Enter secure password">
+                                <button class="btn btn-outline-secondary" 
+                                        type="button" 
+                                        id="togglePassword">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                            </div>
+                            <div class="form-text">
+                                Password must be at least 8 characters long with uppercase, lowercase, number, and special character
+                            </div>
+                            <!-- Password strength indicator will be automatically added by forms.js -->
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="confirm_password" class="form-label">
+                                <i class="fas fa-lock"></i> Confirm Password *
+                            </label>
+                            <input type="password" 
+                                   class="form-control" 
+                                   id="confirm_password" 
+                                   name="confirm_password" 
+                                   required 
+                                   autocomplete="new-password"
+                                   placeholder="Confirm the password">
+                        </div>
+                    </div>
+                    
+                    <!-- Step 3: User Settings -->
+                    <div class="wizard-step" data-title="User Settings">
+                        <h5 class="mb-3"><i class="fas fa-cog"></i> User Settings</h5>
+                        
+                        <div class="mb-3">
+                            <div class="form-check">
+                                <input class="form-check-input" 
+                                       type="checkbox" 
+                                       id="is_active" 
+                                       name="is_active" 
+                                       checked>
+                                <label class="form-check-label" for="is_active">
+                                    <i class="fas fa-user-check"></i> Active User
+                                </label>
+                                <div class="form-text">
+                                    Active users can login and access the system
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="role" class="form-label">
+                                <i class="fas fa-user-tag"></i> User Role
+                            </label>
+                            <select class="form-select" id="role" name="role">
+                                <option value="user" selected>Standard User</option>
+                                <option value="manager">Manager</option>
+                                <option value="admin">Administrator</option>
+                            </select>
+                            <div class="form-text">
+                                Select the appropriate role for this user
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="department" class="form-label">
+                                <i class="fas fa-building"></i> Department
+                            </label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   id="department" 
+                                   name="department" 
+                                   placeholder="Engineering, Sales, Marketing, etc."
+                                   value="{{ request.form.department if request.form.department }}">
+                        </div>
+                    </div>
+                    
+                    <!-- Wizard Actions -->
+                    <div class="wizard-actions">
+                        <button type="button" class="btn btn-secondary wizard-prev" disabled>
+                            <i class="fas fa-chevron-left"></i> Previous
+                        </button>
+                        <button type="button" class="btn btn-primary wizard-next">
+                            Next <i class="fas fa-chevron-right"></i>
+                        </button>
+                        <button type="submit" class="btn btn-success wizard-submit" style="display: none;">
+                            <i class="fas fa-user-plus"></i> Create User
+                        </button>
+                    </div>
+                    
+                    <div class="alert alert-warning">
+                        <h6><i class="fas fa-exclamation-triangle"></i> Implementation Note</h6>
+                        <p class="mb-0 small">
+                            <strong>User creation requires backend API enhancement.</strong>
+                            The current API structure requires an organization ID in the URL path, 
+                            but doesn't provide a way to retrieve it from the authenticated credentials.
+                            This feature needs additional backend development.
+                        </p>
+                    </div>
+                    
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary" id="submitBtn">
+                            <i class="fas fa-user-plus"></i> Create User
+                        </button>
+                        <a href="{{ url_for('user_list') }}" class="btn btn-outline-secondary">
+                            <i class="fas fa-arrow-left"></i> Back to User List
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row justify-content-center mt-4">
+    <div class="col-md-8 col-lg-6">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-shield-alt"></i> Password Requirements</h6>
+            </div>
+            <div class="card-body">
+                <div class="small">
+                    <p><strong>Password must contain:</strong></p>
+                    <ul class="mb-0">
+                        <li>At least 8 characters</li>
+                        <li>At least one uppercase letter (A-Z)</li>
+                        <li>At least one lowercase letter (a-z)</li>
+                        <li>At least one number (0-9)</li>
+                        <li>At least one special character (@$!%*?&)</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('userCreateForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const emailInput = document.getElementById('email');
+    const passwordInput = document.getElementById('password');
+    const confirmPasswordInput = document.getElementById('confirm_password');
+    const togglePasswordBtn = document.getElementById('togglePassword');
+    
+    // Focus on email field
+    emailInput.focus();
+    
+    // Toggle password visibility
+    togglePasswordBtn.addEventListener('click', function() {
+        const type = passwordInput.type === 'password' ? 'text' : 'password';
+        passwordInput.type = type;
+        confirmPasswordInput.type = type;
+        
+        const icon = this.querySelector('i');
+        icon.className = type === 'password' ? 'fas fa-eye' : 'fas fa-eye-slash';
+    });
+    
+    // Password strength checker
+    passwordInput.addEventListener('input', function() {
+        checkPasswordStrength(this.value);
+        validatePasswordMatch();
+    });
+    
+    confirmPasswordInput.addEventListener('input', function() {
+        validatePasswordMatch();
+    });
+    
+    // Form validation
+    form.addEventListener('submit', function(e) {
+        let isValid = true;
+        
+        // Validate email
+        if (!emailInput.value.trim() || !isValidEmail(emailInput.value)) {
+            showFieldError(emailInput, 'Please enter a valid email address');
+            isValid = false;
+        } else {
+            clearFieldError(emailInput);
+        }
+        
+        // Validate password
+        if (!isValidPassword(passwordInput.value)) {
+            showFieldError(passwordInput, 'Password does not meet complexity requirements');
+            isValid = false;
+        } else {
+            clearFieldError(passwordInput);
+        }
+        
+        // Validate password confirmation
+        if (passwordInput.value !== confirmPasswordInput.value) {
+            showFieldError(confirmPasswordInput, 'Passwords do not match');
+            isValid = false;
+        } else {
+            clearFieldError(confirmPasswordInput);
+        }
+        
+        if (!isValid) {
+            e.preventDefault();
+            return;
+        }
+        
+        // Show loading state
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Creating User...';
+        submitBtn.disabled = true;
+    });
+    
+    function checkPasswordStrength(password) {
+        const strengthDiv = document.getElementById('passwordStrength');
+        const requirements = [
+            { regex: /.{8,}/, text: 'At least 8 characters' },
+            { regex: /[A-Z]/, text: 'Uppercase letter' },
+            { regex: /[a-z]/, text: 'Lowercase letter' },
+            { regex: /[0-9]/, text: 'Number' },
+            { regex: /[@$!%*?&]/, text: 'Special character' }
+        ];
+        
+        let strength = 0;
+        let html = '<div class="small">';
+        
+        requirements.forEach(req => {
+            const met = req.regex.test(password);
+            strength += met ? 1 : 0;
+            const icon = met ? 'fas fa-check text-success' : 'fas fa-times text-danger';
+            html += `<div><i class="${icon}"></i> ${req.text}</div>`;
+        });
+        
+        html += '</div>';
+        
+        // Add strength bar
+        const colors = ['danger', 'danger', 'warning', 'warning', 'success'];
+        const labels = ['Very Weak', 'Weak', 'Fair', 'Good', 'Strong'];
+        
+        html += `<div class="progress mt-2" style="height: 5px;">
+            <div class="progress-bar bg-${colors[strength-1] || 'danger'}" 
+                 style="width: ${strength * 20}%"></div>
+        </div>`;
+        html += `<small class="text-${colors[strength-1] || 'danger'}">${labels[strength-1] || 'Very Weak'}</small>`;
+        
+        strengthDiv.innerHTML = html;
+    }
+    
+    function validatePasswordMatch() {
+        if (confirmPasswordInput.value && passwordInput.value !== confirmPasswordInput.value) {
+            showFieldError(confirmPasswordInput, 'Passwords do not match');
+        } else {
+            clearFieldError(confirmPasswordInput);
+        }
+    }
+    
+    function isValidEmail(email) {
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        return emailRegex.test(email);
+    }
+    
+    function isValidPassword(password) {
+        const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+        return passwordRegex.test(password);
+    }
+    
+    function showFieldError(field, message) {
+        clearFieldError(field);
+        field.classList.add('is-invalid');
+        
+        const errorDiv = document.createElement('div');
+        errorDiv.className = 'invalid-feedback';
+        errorDiv.textContent = message;
+        field.parentNode.appendChild(errorDiv);
+    }
+    
+    function clearFieldError(field) {
+        field.classList.remove('is-invalid');
+        const errorDiv = field.parentNode.querySelector('.invalid-feedback');
+        if (errorDiv) {
+            errorDiv.remove();
+        }
+    }
+});
+</script>
+{% endblock %}

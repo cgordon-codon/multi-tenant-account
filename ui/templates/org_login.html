@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+
+{% block title %}Organization Login - Multi-Tenant SaaS Platform{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+        <div class="card shadow">
+            <div class="card-header bg-info text-white text-center">
+                <h4 class="mb-0">
+                    <i class="fas fa-building"></i> Organization Login
+                </h4>
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                    <div class="mb-3">
+                        <label for="api_key" class="form-label">
+                            <i class="fas fa-key"></i> API Key
+                        </label>
+                        <input type="text" 
+                               class="form-control font-monospace" 
+                               id="api_key" 
+                               name="api_key" 
+                               required 
+                               placeholder="Enter your organization's API key"
+                               autocomplete="username">
+                        <div class="form-text">
+                            Provided by your system administrator
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="api_secret" class="form-label">
+                            <i class="fas fa-lock"></i> API Secret
+                        </label>
+                        <input type="password" 
+                               class="form-control font-monospace" 
+                               id="api_secret" 
+                               name="api_secret" 
+                               required 
+                               placeholder="Enter your organization's API secret"
+                               autocomplete="current-password">
+                        <div class="form-text">
+                            Keep this secret secure and never share it
+                        </div>
+                    </div>
+                    
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-info">
+                            <i class="fas fa-sign-in-alt"></i> Login to Organization
+                        </button>
+                    </div>
+                </form>
+            </div>
+            <div class="card-footer text-center text-muted">
+                <small>
+                    <i class="fas fa-shield-alt"></i>
+                    Your credentials are verified against the backend API
+                </small>
+                <br>
+                <a href="{{ url_for('admin_login') }}" class="btn btn-sm btn-outline-primary mt-2">
+                    <i class="fas fa-user-shield"></i> Admin Login Instead
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row justify-content-center mt-4">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-info-circle"></i> Organization Access</h6>
+            </div>
+            <div class="card-body">
+                <p class="small mb-2">Once logged in, you can:</p>
+                <ul class="small">
+                    <li>View and manage your organization's users</li>
+                    <li>Create new user accounts</li>
+                    <li>Access your tenant-specific dashboard</li>
+                    <li>Monitor your organization's activity</li>
+                </ul>
+                <div class="alert alert-warning small mt-3">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <strong>Note:</strong> If you don't have API credentials, contact your system administrator.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Focus on API key field
+    document.getElementById('api_key').focus();
+    
+    // Add toggle for API secret visibility
+    const secretInput = document.getElementById('api_secret');
+    const toggleBtn = document.createElement('button');
+    toggleBtn.type = 'button';
+    toggleBtn.className = 'btn btn-outline-secondary btn-sm position-absolute end-0 top-50 translate-middle-y me-2';
+    toggleBtn.innerHTML = '<i class="fas fa-eye"></i>';
+    toggleBtn.style.zIndex = '10';
+    
+    secretInput.parentElement.classList.add('position-relative');
+    secretInput.parentElement.appendChild(toggleBtn);
+    
+    toggleBtn.addEventListener('click', function() {
+        if (secretInput.type === 'password') {
+            secretInput.type = 'text';
+            toggleBtn.innerHTML = '<i class="fas fa-eye-slash"></i>';
+        } else {
+            secretInput.type = 'password';
+            toggleBtn.innerHTML = '<i class="fas fa-eye"></i>';
+        }
+    });
+});
+</script>
+{% endblock %}

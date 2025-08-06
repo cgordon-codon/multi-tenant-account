@@ -1,0 +1,392 @@
+/**
+ * Mobile-First Responsive Enhancements
+ * Optimized for touch interactions and various screen sizes
+ */
+
+/* ===== MOBILE-FIRST BASE STYLES ===== */
+@media (max-width: 767.98px) {
+  /* Enhanced touch targets for mobile */
+  .form-control {
+    min-height: 48px; /* Recommended touch target size */
+    font-size: 16px; /* Prevents zoom on iOS */
+    padding: 0.75rem 1rem;
+  }
+  
+  .btn {
+    min-height: 48px;
+    padding: 0.75rem 1.5rem;
+    font-size: 1rem;
+  }
+  
+  /* Improved form container for mobile */
+  .form-container {
+    margin: 1rem;
+    padding: 1.5rem;
+    border-radius: var(--radius-lg);
+  }
+  
+  /* Better spacing for mobile forms */
+  .form-group {
+    margin-bottom: 1.5rem;
+  }
+  
+  /* Enhanced mobile navigation */
+  .navbar-nav .nav-link {
+    padding: 1rem !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  
+  .navbar-nav .nav-link:last-child {
+    border-bottom: none;
+  }
+}
+
+/* ===== TABLET OPTIMIZATIONS ===== */
+@media (min-width: 768px) and (max-width: 991.98px) {
+  .form-container {
+    max-width: 500px;
+    margin: 2rem auto;
+  }
+  
+  .form-control {
+    font-size: 0.9375rem;
+  }
+  
+  /* Better use of tablet screen space */
+  .row.justify-content-center > .col-md-6 {
+    max-width: 600px;
+  }
+}
+
+/* ===== DESKTOP ENHANCEMENTS ===== */
+@media (min-width: 992px) {
+  .form-container {
+    max-width: 450px;
+    margin: 3rem auto;
+  }
+  
+  /* Subtle hover effects for desktop */
+  .form-control:hover {
+    border-color: var(--primary-400);
+    transition: border-color 0.2s ease;
+  }
+  
+  .btn:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-lg);
+  }
+}
+
+/* ===== TOUCH DEVICE OPTIMIZATIONS ===== */
+@media (hover: none) and (pointer: coarse) {
+  /* Remove hover effects on touch devices */
+  .card:hover,
+  .btn:hover {
+    transform: none;
+    box-shadow: var(--shadow-sm);
+  }
+  
+  /* Larger touch targets */
+  .btn-close {
+    padding: 1rem;
+  }
+  
+  /* Better spacing for thumbs */
+  .form-check {
+    padding-left: 2rem;
+  }
+  
+  .form-check-input {
+    width: 1.5em;
+    height: 1.5em;
+    margin-left: -2rem;
+  }
+}
+
+/* ===== HIGH DPI DISPLAY OPTIMIZATIONS ===== */
+@media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi) {
+  /* Crisp borders on high-DPI displays */
+  .form-control,
+  .btn {
+    border-width: 0.5px;
+  }
+  
+  /* Enhanced shadows for retina displays */
+  .form-container {
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+  }
+}
+
+/* ===== ACCESSIBILITY ENHANCEMENTS ===== */
+
+/* High contrast mode support */
+@media (prefers-contrast: high) {
+  .form-control {
+    border-width: 2px;
+    border-color: currentColor;
+  }
+  
+  .btn-primary {
+    background: #000;
+    border-color: #000;
+    color: #fff;
+  }
+  
+  .btn-primary:hover {
+    background: #333;
+    border-color: #333;
+  }
+}
+
+/* Reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  .form-control,
+  .btn,
+  .card {
+    transition: none !important;
+    transform: none !important;
+    animation: none !important;
+  }
+}
+
+/* Large text support */
+@media (min-width: 1200px) {
+  .text-large {
+    font-size: 1.125rem;
+    line-height: 1.6;
+  }
+}
+
+/* ===== ENHANCED ERROR STATES FOR MOBILE ===== */
+@media (max-width: 767.98px) {
+  .invalid-feedback {
+    font-size: 0.875rem;
+    margin-top: 0.5rem;
+    padding: 0.5rem;
+    background: var(--danger-50);
+    border-left: 3px solid var(--danger-500);
+    border-radius: var(--radius-sm);
+  }
+  
+  .is-invalid {
+    border-color: var(--danger-500);
+    box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2);
+  }
+}
+
+/* ===== KEYBOARD NAVIGATION ENHANCEMENTS ===== */
+.form-control:focus,
+.btn:focus {
+  outline: 2px solid var(--primary-500);
+  outline-offset: 2px;
+}
+
+/* Skip to content for keyboard users */
+.skip-link {
+  position: absolute;
+  top: -40px;
+  left: 6px;
+  background: var(--primary-500);
+  color: white;
+  padding: 8px;
+  border-radius: 4px;
+  text-decoration: none;
+  z-index: 1000;
+  transition: top 0.3s;
+}
+
+.skip-link:focus {
+  top: 6px;
+}
+
+/* ===== LOADING STATE IMPROVEMENTS ===== */
+.login-loading-overlay {
+  backdrop-filter: blur(2px);
+}
+
+@media (max-width: 767.98px) {
+  .login-loading-overlay {
+    padding: 2rem;
+  }
+  
+  .loading-spinner {
+    font-size: 0.875rem;
+  }
+  
+  .spinner-border {
+    width: 2rem;
+    height: 2rem;
+  }
+}
+
+/* ===== ENHANCED FORM STYLING ===== */
+.form-group.has-icon {
+  position: relative;
+}
+
+.form-icon {
+  position: absolute;
+  left: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  z-index: 5;
+  pointer-events: none;
+}
+
+.form-group.has-icon .form-control {
+  padding-left: 3rem;
+}
+
+/* Password visibility toggle improvements */
+.password-toggle {
+  min-width: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (max-width: 767.98px) {
+  .password-toggle {
+    min-width: 52px;
+    padding: 0.75rem;
+  }
+}
+
+/* ===== DEMO CREDENTIALS STYLING ===== */
+.demo-credentials {
+  background: var(--primary-50);
+  border: 1px solid var(--primary-200);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+  margin-bottom: 1rem;
+  text-align: center;
+}
+
+[data-theme="dark"] .demo-credentials {
+  background: rgba(14, 165, 233, 0.1);
+  border-color: rgba(14, 165, 233, 0.3);
+}
+
+.demo-credentials code {
+  background: var(--primary-100);
+  color: var(--primary-800);
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+}
+
+[data-theme="dark"] .demo-credentials code {
+  background: rgba(14, 165, 233, 0.2);
+  color: var(--primary-300);
+}
+
+/* ===== TOAST NOTIFICATIONS ===== */
+.toast-container {
+  max-width: 90vw;
+}
+
+@media (max-width: 767.98px) {
+  .toast-container {
+    position: fixed !important;
+    top: auto !important;
+    bottom: 1rem !important;
+    left: 1rem !important;
+    right: 1rem !important;
+    width: auto !important;
+  }
+  
+  .toast {
+    margin-bottom: 0.5rem;
+  }
+}
+
+/* ===== CAPS LOCK WARNING ===== */
+.caps-lock-warning {
+  animation: fadeInScale 0.3s ease-out;
+}
+
+@keyframes fadeInScale {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* ===== PROGRESSIVE ENHANCEMENT INDICATORS ===== */
+.js-enabled {
+  /* Styles that only apply when JavaScript is available */
+}
+
+.no-js {
+  /* Fallback styles for when JavaScript is disabled */
+}
+
+.no-js .enhanced-features {
+  display: none;
+}
+
+/* ===== PRINT STYLES ===== */
+@media print {
+  .form-container {
+    box-shadow: none;
+    border: 1px solid #000;
+    break-inside: avoid;
+  }
+  
+  .btn,
+  .navbar,
+  .demo-credentials,
+  .keyboard-hints {
+    display: none;
+  }
+  
+  .form-control {
+    border: 1px solid #000;
+    background: transparent;
+  }
+}
+
+/* ===== ORIENTATION CHANGE SUPPORT ===== */
+@media (orientation: landscape) and (max-height: 500px) {
+  /* Optimize for landscape mobile (like phone in landscape) */
+  .form-container {
+    margin: 0.5rem;
+    padding: 1rem;
+  }
+  
+  .form-header .icon {
+    width: 3rem;
+    height: 3rem;
+    font-size: 1.25rem;
+    margin-bottom: 0.5rem;
+  }
+  
+  .form-header h2 {
+    font-size: 1.5rem;
+    margin-bottom: 0.5rem;
+  }
+  
+  .form-group {
+    margin-bottom: 1rem;
+  }
+}
+
+/* ===== DARK MODE SPECIFIC MOBILE OPTIMIZATIONS ===== */
+[data-theme="dark"] {
+  @media (max-width: 767.98px) {
+    .form-container {
+      background: var(--gray-800);
+      border-color: var(--gray-700);
+    }
+    
+    .invalid-feedback {
+      background: rgba(239, 68, 68, 0.1);
+      color: var(--danger-300);
+    }
+  }
+}

@@ -1,0 +1,710 @@
+# Comprehensive Validation Tests CI/CD Pipeline
+# Runs the complete data validation and pipeline integrity testing framework
+
+name: Comprehensive Validation Tests
+
+on:
+  push:
+    branches: [ main, develop ]
+    paths:
+      - 'app/**'
+      - 'tests/**'
+      - 'requirements.txt'
+      - 'docker-compose.yml'
+      - '.github/workflows/validation-tests.yml'
+  pull_request:
+    branches: [ main, develop ]
+    paths:
+      - 'app/**'
+      - 'tests/**'
+      - 'requirements.txt'
+      - 'docker-compose.yml'
+  schedule:
+    # Run daily at 2 AM UTC
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      test_suites:
+        description: 'Test suites to run (comma-separated or "all")'
+        required: false
+        default: 'all'
+        type: string
+      fast_mode:
+        description: 'Run in fast mode (reduced timeouts)'
+        required: false
+        default: false
+        type: boolean
+
+env:
+  POSTGRES_HOST: localhost
+  POSTGRES_PORT: 5432
+  POSTGRES_USER: saasuser
+  POSTGRES_PASSWORD: saaspass123
+  POSTGRES_DB: saas_db
+  TEST_API_URL: http://localhost:8000
+  TEST_UI_URL: http://localhost:5000
+
+jobs:
+  # Prerequisites and environment setup
+  setup:
+    name: Setup and Prerequisites Check
+    runs-on: ubuntu-latest
+    outputs:
+      should_run_tests: ${{ steps.check.outputs.should_run_tests }}
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+        
+    - name: Cache Python dependencies
+      uses: actions/cache@v3
+      with:
+        path: ~/.cache/pip
+        key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt', '**/test-requirements.txt') }}
+        restore-keys: |
+          ${{ runner.os }}-pip-
+          
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install -r test-requirements.txt
+        
+    - name: Check prerequisites
+      id: check
+      run: |
+        echo "should_run_tests=true" >> $GITHUB_OUTPUT
+        python -c "
+        import sys
+        try:
+            import pytest, requests, psutil, sqlalchemy
+            print('✅ All required packages available')
+        except ImportError as e:
+            print(f'❌ Missing required package: {e}')
+            sys.exit(1)
+        "
+
+  # Database integrity validation tests
+  database-validation:
+    name: Database Integrity Validation
+    runs-on: ubuntu-latest
+    needs: setup
+    if: needs.setup.outputs.should_run_tests == 'true'
+    
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: saaspass123
+          POSTGRES_USER: saasuser
+          POSTGRES_DB: saas_db
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+          
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+        
+    - name: Cache Python dependencies
+      uses: actions/cache@v3
+      with:
+        path: ~/.cache/pip
+        key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt', '**/test-requirements.txt') }}
+        
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install -r test-requirements.txt
+        
+    - name: Initialize database
+      run: |
+        python -c "
+        import psycopg2
+        import os
+        
+        # Create database connection
+        conn = psycopg2.connect(
+            host='localhost',
+            port=5432,
+            user='saasuser',
+            password='saaspass123',
+            database='postgres'
+        )
+        conn.autocommit = True
+        cursor = conn.cursor()
+        
+        # Create main database if it doesn't exist
+        cursor.execute('CREATE DATABASE saas_db')
+        print('Database created successfully')
+        cursor.close()
+        conn.close()
+        " || echo "Database might already exist"
+        
+        # Run database migrations if available
+        if [ -f "alembic.ini" ]; then
+          alembic upgrade head || echo "Alembic migrations skipped"
+        fi
+        
+        # Initialize database schema
+        if [ -f "db/init/01-init.sql" ]; then
+          PGPASSWORD=saaspass123 psql -h localhost -U saasuser -d saas_db -f db/init/01-init.sql || echo "Schema initialization skipped"
+        fi
+        
+    - name: Run database validation tests
+      run: |
+        python -m pytest tests/validation/test_database_integrity.py \
+          -v --tb=short \
+          --timeout=1800 --timeout-method=thread \
+          -m "database and integration" \
+          --html=test-reports/database_validation.html --self-contained-html \
+          --json-report --json-report-file=test-reports/database_validation.json \
+          --junit-xml=test-reports/database_validation.xml \
+          --cov=app --cov-report=html:test-reports/coverage_database \
+          --cov-report=term
+          
+    - name: Upload test reports
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: database-validation-reports
+        path: test-reports/
+        retention-days: 30
+
+  # API validation tests  
+  api-validation:
+    name: API Validation Tests
+    runs-on: ubuntu-latest
+    needs: setup
+    if: needs.setup.outputs.should_run_tests == 'true'
+    
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: saaspass123
+          POSTGRES_USER: saasuser
+          POSTGRES_DB: saas_db
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+          
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+        
+    - name: Cache Python dependencies
+      uses: actions/cache@v3
+      with:
+        path: ~/.cache/pip
+        key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt', '**/test-requirements.txt') }}
+        
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install -r test-requirements.txt
+        
+    - name: Start backend API
+      run: |
+        # Initialize database
+        python -c "
+        import psycopg2
+        conn = psycopg2.connect(
+            host='localhost', port=5432, user='saasuser', 
+            password='saaspass123', database='postgres'
+        )
+        conn.autocommit = True
+        cursor = conn.cursor()
+        try:
+            cursor.execute('CREATE DATABASE saas_db')
+        except:
+            pass  # Database might already exist
+        cursor.close()
+        conn.close()
+        " || true
+        
+        # Start API in background
+        python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 &
+        API_PID=$!
+        echo "API_PID=$API_PID" >> $GITHUB_ENV
+        
+        # Wait for API to be ready
+        for i in {1..30}; do
+          if curl -s http://localhost:8000/health > /dev/null; then
+            echo "✅ API is ready"
+            break
+          fi
+          echo "⏳ Waiting for API... (attempt $i/30)"
+          sleep 2
+        done
+        
+    - name: Run API validation tests
+      run: |
+        python -m pytest tests/validation/test_api_validation.py \
+          -v --tb=short \
+          --timeout=2400 --timeout-method=thread \
+          -m "api and integration" \
+          --html=test-reports/api_validation.html --self-contained-html \
+          --json-report --json-report-file=test-reports/api_validation.json \
+          --junit-xml=test-reports/api_validation.xml \
+          --cov=app --cov-report=html:test-reports/coverage_api \
+          --cov-report=term
+          
+    - name: Stop backend API
+      if: always()
+      run: |
+        if [ ! -z "$API_PID" ]; then
+          kill $API_PID || true
+        fi
+        
+    - name: Upload test reports
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: api-validation-reports
+        path: test-reports/
+        retention-days: 30
+
+  # SDV pipeline validation tests
+  sdv-validation:
+    name: SDV Pipeline Validation
+    runs-on: ubuntu-latest
+    needs: setup
+    if: needs.setup.outputs.should_run_tests == 'true'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+        
+    - name: Cache Python dependencies
+      uses: actions/cache@v3
+      with:
+        path: ~/.cache/pip
+        key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt', '**/test-requirements.txt') }}
+        
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install -r test-requirements.txt
+        # Install SDV if not in requirements
+        pip install sdv || echo "SDV installation skipped"
+        
+    - name: Run SDV pipeline tests
+      run: |
+        python -m pytest tests/validation/test_sdv_pipeline.py \
+          -v --tb=short \
+          --timeout=3600 --timeout-method=thread \
+          -m "sdv" \
+          --html=test-reports/sdv_validation.html --self-contained-html \
+          --json-report --json-report-file=test-reports/sdv_validation.json \
+          --junit-xml=test-reports/sdv_validation.xml
+          
+    - name: Upload test reports
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: sdv-validation-reports
+        path: test-reports/
+        retention-days: 30
+
+  # UI integration tests
+  ui-validation:
+    name: UI Integration Tests
+    runs-on: ubuntu-latest
+    needs: setup
+    if: needs.setup.outputs.should_run_tests == 'true'
+    
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: saaspass123
+          POSTGRES_USER: saasuser
+          POSTGRES_DB: saas_db
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+          
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+        
+    - name: Set up Chrome
+      uses: browser-actions/setup-chrome@latest
+      with:
+        chrome-version: stable
+        
+    - name: Set up ChromeDriver
+      uses: nanasess/setup-chromedriver@master
+      
+    - name: Cache Python dependencies
+      uses: actions/cache@v3
+      with:
+        path: ~/.cache/pip
+        key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt', '**/test-requirements.txt') }}
+        
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install -r test-requirements.txt
+        pip install selenium
+        
+    - name: Start services
+      run: |
+        # Initialize database
+        python -c "
+        import psycopg2
+        conn = psycopg2.connect(
+            host='localhost', port=5432, user='saasuser', 
+            password='saaspass123', database='postgres'
+        )
+        conn.autocommit = True
+        cursor = conn.cursor()
+        try:
+            cursor.execute('CREATE DATABASE saas_db')
+        except:
+            pass
+        cursor.close()
+        conn.close()
+        " || true
+        
+        # Start backend API
+        python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 &
+        API_PID=$!
+        echo "API_PID=$API_PID" >> $GITHUB_ENV
+        
+        # Start UI if available
+        if [ -f "ui/app.py" ]; then
+          cd ui && python app.py &
+          UI_PID=$!
+          echo "UI_PID=$UI_PID" >> $GITHUB_ENV
+          cd ..
+        fi
+        
+        # Wait for services
+        sleep 10
+        
+    - name: Run UI integration tests
+      run: |
+        export DISPLAY=:99
+        Xvfb :99 -screen 0 1920x1080x24 &
+        
+        python -m pytest tests/validation/test_ui_integration.py \
+          -v --tb=short \
+          --timeout=2400 --timeout-method=thread \
+          -m "ui or browser" \
+          --html=test-reports/ui_validation.html --self-contained-html \
+          --json-report --json-report-file=test-reports/ui_validation.json \
+          --junit-xml=test-reports/ui_validation.xml \
+          --headless
+          
+    - name: Stop services
+      if: always()
+      run: |
+        if [ ! -z "$API_PID" ]; then
+          kill $API_PID || true
+        fi
+        if [ ! -z "$UI_PID" ]; then
+          kill $UI_PID || true
+        fi
+        
+    - name: Upload test reports
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: ui-validation-reports
+        path: test-reports/
+        retention-days: 30
+
+  # Load testing
+  load-testing:
+    name: Load Testing
+    runs-on: ubuntu-latest
+    needs: setup
+    if: needs.setup.outputs.should_run_tests == 'true'
+    
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: saaspass123
+          POSTGRES_USER: saasuser
+          POSTGRES_DB: saas_db
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+          
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+        
+    - name: Cache Python dependencies
+      uses: actions/cache@v3
+      with:
+        path: ~/.cache/pip
+        key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt', '**/test-requirements.txt') }}
+        
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install -r test-requirements.txt
+        
+    - name: Start backend API
+      run: |
+        # Initialize database
+        python -c "
+        import psycopg2
+        conn = psycopg2.connect(
+            host='localhost', port=5432, user='saasuser', 
+            password='saaspass123', database='postgres'
+        )
+        conn.autocommit = True
+        cursor = conn.cursor()
+        try:
+            cursor.execute('CREATE DATABASE saas_db')
+        except:
+            pass
+        cursor.close()
+        conn.close()
+        " || true
+        
+        # Start API with production-like settings
+        python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4 &
+        API_PID=$!
+        echo "API_PID=$API_PID" >> $GITHUB_ENV
+        
+        # Wait for API
+        sleep 10
+        
+    - name: Run load tests
+      run: |
+        python -m pytest tests/validation/test_load_testing.py \
+          -v --tb=short \
+          --timeout=3600 --timeout-method=thread \
+          -m "performance or load" \
+          --html=test-reports/load_testing.html --self-contained-html \
+          --json-report --json-report-file=test-reports/load_testing.json \
+          --junit-xml=test-reports/load_testing.xml
+          
+    - name: Stop backend API
+      if: always()
+      run: |
+        if [ ! -z "$API_PID" ]; then
+          kill $API_PID || true
+        fi
+        
+    - name: Upload test reports
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: load-testing-reports
+        path: test-reports/
+        retention-days: 30
+
+  # Comprehensive reporting
+  generate-report:
+    name: Generate Comprehensive Report
+    runs-on: ubuntu-latest
+    needs: [database-validation, api-validation, sdv-validation, ui-validation, load-testing]
+    if: always()
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+        
+    - name: Download all test reports
+      uses: actions/download-artifact@v3
+      with:
+        path: all-reports/
+        
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install jinja2 
+        
+    - name: Generate comprehensive report
+      run: |
+        python -c "
+        import os
+        import json
+        import glob
+        from datetime import datetime
+        
+        # Collect all test results
+        reports = {}
+        report_dirs = glob.glob('all-reports/*/')
+        
+        for report_dir in report_dirs:
+            suite_name = os.path.basename(report_dir.rstrip('/'))
+            json_files = glob.glob(os.path.join(report_dir, '*.json'))
+            
+            for json_file in json_files:
+                if 'validation' in json_file:
+                    try:
+                        with open(json_file, 'r') as f:
+                            data = json.load(f)
+                            reports[suite_name] = data
+                    except:
+                        pass
+        
+        # Generate summary
+        summary = {
+            'timestamp': datetime.now().isoformat(),
+            'total_suites': len(reports),
+            'passed_suites': sum(1 for r in reports.values() if r.get('summary', {}).get('failed', 0) == 0),
+            'failed_suites': sum(1 for r in reports.values() if r.get('summary', {}).get('failed', 0) > 0),
+            'total_tests': sum(r.get('summary', {}).get('total', 0) for r in reports.values()),
+            'passed_tests': sum(r.get('summary', {}).get('passed', 0) for r in reports.values()),
+            'failed_tests': sum(r.get('summary', {}).get('failed', 0) for r in reports.values()),
+            'suites': reports
+        }
+        
+        with open('comprehensive_report.json', 'w') as f:
+            json.dump(summary, f, indent=2)
+        
+        print(f'📊 Comprehensive Report Generated')
+        print(f'Total Suites: {summary[\"total_suites\"]}')
+        print(f'Passed Suites: {summary[\"passed_suites\"]}')
+        print(f'Failed Suites: {summary[\"failed_suites\"]}')
+        print(f'Total Tests: {summary[\"total_tests\"]}')
+        print(f'Passed Tests: {summary[\"passed_tests\"]}')
+        print(f'Failed Tests: {summary[\"failed_tests\"]}')
+        "
+        
+    - name: Upload comprehensive report
+      uses: actions/upload-artifact@v3
+      with:
+        name: comprehensive-validation-report
+        path: |
+          comprehensive_report.json
+          all-reports/
+        retention-days: 90
+        
+    - name: Create test summary comment
+      if: github.event_name == 'pull_request'
+      uses: actions/github-script@v6
+      with:
+        script: |
+          const fs = require('fs');
+          
+          try {
+            const report = JSON.parse(fs.readFileSync('comprehensive_report.json', 'utf8'));
+            
+            const summary = `
+          ## 🧪 Comprehensive Validation Test Results
+          
+          | Metric | Value |
+          |--------|-------|
+          | **Total Suites** | ${report.total_suites} |
+          | **Passed Suites** | ${report.passed_suites} ✅ |
+          | **Failed Suites** | ${report.failed_suites} ❌ |
+          | **Total Tests** | ${report.total_tests} |
+          | **Passed Tests** | ${report.passed_tests} ✅ |
+          | **Failed Tests** | ${report.failed_tests} ❌ |
+          | **Success Rate** | ${((report.passed_tests / report.total_tests) * 100).toFixed(1)}% |
+          
+          ### Test Suite Results
+          ${Object.entries(report.suites).map(([suite, data]) => 
+            `- **${suite}**: ${data.summary?.failed === 0 ? '✅ PASSED' : '❌ FAILED'} (${data.summary?.passed || 0}/${data.summary?.total || 0} tests)`
+          ).join('\n')}
+          
+          📊 [View detailed reports in artifacts](${context.payload.pull_request.html_url}/checks)
+          `;
+          
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: summary
+            });
+          } catch (error) {
+            console.log('Could not create comment:', error.message);
+          }
+
+  # Final status check
+  validation-complete:
+    name: Validation Complete
+    runs-on: ubuntu-latest
+    needs: [database-validation, api-validation, sdv-validation, ui-validation, load-testing, generate-report]
+    if: always()
+    
+    steps:
+    - name: Check critical test results
+      run: |
+        # Check if critical tests (database and API) passed
+        DB_RESULT="${{ needs.database-validation.result }}"
+        API_RESULT="${{ needs.api-validation.result }}"
+        
+        echo "Database validation: $DB_RESULT"
+        echo "API validation: $API_RESULT"
+        
+        if [[ "$DB_RESULT" == "success" && "$API_RESULT" == "success" ]]; then
+          echo "✅ All critical validation tests passed"
+          echo "VALIDATION_STATUS=success" >> $GITHUB_ENV
+        else
+          echo "❌ Critical validation tests failed"
+          echo "VALIDATION_STATUS=failure" >> $GITHUB_ENV
+          exit 1
+        fi
+        
+    - name: Summary
+      if: always()
+      run: |
+        echo "🏁 Comprehensive validation test run complete"
+        echo "Status: ${{ env.VALIDATION_STATUS || 'unknown' }}"

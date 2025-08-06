@@ -1,0 +1,358 @@
+{% extends "base.html" %}
+
+{% block title %}Users - Multi-Tenant SaaS Platform{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="fas fa-users"></i> Organization Users</h2>
+    <div>
+        <a href="{{ url_for('user_create') }}" class="btn btn-primary">
+            <i class="fas fa-user-plus"></i> Add User
+        </a>
+    </div>
+</div>
+
+{% if users %}
+<div class="row">
+    <div class="col-12">
+        <div class="card shadow">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-list"></i> All Users ({{ users|length }})
+                </h6>
+                <div>
+                    <button class="btn btn-outline-secondary btn-sm" onclick="refreshUserList()">
+                        <i class="fas fa-sync-alt"></i> Refresh
+                    </button>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0 data-table-enhanced" 
+                           data-sortable data-filterable data-selectable data-exportable data-pagination 
+                           data-page-size="10" id="usersTable">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Email</th>
+                                <th>Name</th>
+                                <th data-filter-type="select">Status</th>
+                                <th data-filter-type="date">Created</th>
+                                <th data-no-sort data-no-filter>Last Activity</th>
+                                <th data-no-sort data-no-filter>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for user in users %}
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <i class="fas fa-user text-primary me-2"></i>
+                                        <div>
+                                            <strong>{{ user.email }}</strong>
+                                            <br>
+                                            <small class="text-muted">ID: {{ user.id }}</small>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    {% if user.first_name or user.last_name %}
+                                        <strong>{{ user.first_name }} {{ user.last_name }}</strong>
+                                    {% else %}
+                                        <span class="text-muted">Not specified</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if user.is_active %}
+                                        <span class="badge bg-success">
+                                            <i class="fas fa-check"></i> Active
+                                        </span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">
+                                            <i class="fas fa-pause"></i> Inactive
+                                        </span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <small class="text-muted">
+                                        {% if user.created_at %}
+                                            {{ user.created_at.strftime('%Y-%m-%d') }}<br>
+                                            {{ user.created_at.strftime('%H:%M') }}
+                                        {% else %}
+                                            Unknown
+                                        {% endif %}
+                                    </small>
+                                </td>
+                                <td>
+                                    <small class="text-muted">
+                                        <i class="fas fa-clock"></i> Recently
+                                    </small>
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm" role="group">
+                                        <button class="btn btn-outline-info" 
+                                                onclick="viewUserDetails('{{ user.id }}')"
+                                                title="View details">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                        <button class="btn btn-outline-warning" 
+                                                onclick="editUser('{{ user.id }}')"
+                                                title="Edit user">
+                                            <i class="fas fa-edit"></i>
+                                        </button>
+                                        {% if user.is_active %}
+                                        <button class="btn btn-outline-secondary" 
+                                                onclick="toggleUserStatus('{{ user.id }}', false)"
+                                                title="Deactivate user">
+                                            <i class="fas fa-pause"></i>
+                                        </button>
+                                        {% else %}
+                                        <button class="btn btn-outline-success" 
+                                                onclick="toggleUserStatus('{{ user.id }}', true)"
+                                                title="Activate user">
+                                            <i class="fas fa-play"></i>
+                                        </button>
+                                        {% endif %}
+                                        <button class="btn btn-outline-danger" 
+                                                onclick="confirmDeleteUser('{{ user.id }}', '{{ user.email }}')"
+                                                title="Delete user">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <!-- Pagination -->
+            {% if users|length >= page_size %}
+            <div class="card-footer">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        Showing {{ users|length }} users
+                        {% if page > 1 %}
+                        (Page {{ page }})
+                        {% endif %}
+                    </div>
+                    <div>
+                        {% if page > 1 %}
+                        <a href="{{ url_for('user_list', page=page-1, page_size=page_size) }}" 
+                           class="btn btn-outline-secondary btn-sm">
+                            <i class="fas fa-chevron-left"></i> Previous
+                        </a>
+                        {% endif %}
+                        {% if users|length == page_size %}
+                        <a href="{{ url_for('user_list', page=page+1, page_size=page_size) }}" 
+                           class="btn btn-outline-secondary btn-sm">
+                            Next <i class="fas fa-chevron-right"></i>
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="row">
+    <div class="col-12">
+        <div class="card shadow">
+            <div class="card-body text-center py-5">
+                <i class="fas fa-users fa-3x text-muted mb-3"></i>
+                <h5 class="text-muted">No Users Yet</h5>
+                <p class="text-muted">Create your first user account to get started.</p>
+                <a href="{{ url_for('user_create') }}" class="btn btn-primary">
+                    <i class="fas fa-user-plus"></i> Create First User
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Statistics Cards -->
+<div class="row mt-4">
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-primary shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+                            Total Users
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">
+                            {{ users|length }}
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-users fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-success shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                            Active Users
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">
+                            {{ users | selectattr('is_active') | list | length }}
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-user-check fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-warning shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                            Inactive Users
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">
+                            {{ users | rejectattr('is_active') | list | length }}
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-user-slash fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-info shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                            With Names
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">
+                            {{ users | selectattr('first_name') | list | length + users | selectattr('last_name') | list | length }}
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-id-card fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- User Management Help -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-info-circle"></i> User Management</h6>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6>Available Actions:</h6>
+                        <ul class="small">
+                            <li><strong>View:</strong> See detailed user information</li>
+                            <li><strong>Edit:</strong> Modify user details and settings</li>
+                            <li><strong>Activate/Deactivate:</strong> Control user access</li>
+                            <li><strong>Delete:</strong> Permanently remove user</li>
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>User Status:</h6>
+                        <ul class="small">
+                            <li><span class="badge bg-success">Active</span> - User can access the system</li>
+                            <li><span class="badge bg-secondary">Inactive</span> - User access is disabled</li>
+                        </ul>
+                        
+                        <div class="alert alert-warning small mt-2">
+                            <strong>Note:</strong> Some user management features require additional backend endpoints.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function refreshUserList() {
+    const refreshBtn = document.querySelector('button[onclick="refreshUserList()"]');
+    const originalContent = refreshBtn.innerHTML;
+    refreshBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Refreshing...';
+    refreshBtn.disabled = true;
+    
+    // Reload the page to get fresh user data
+    setTimeout(() => {
+        window.location.reload();
+    }, 1000);
+}
+
+function viewUserDetails(userId) {
+    // This would show a modal or navigate to user details page
+    alert(`View user details for ${userId} - requires additional implementation`);
+}
+
+function editUser(userId) {
+    // This would navigate to user edit form
+    alert(`Edit user ${userId} - requires additional backend endpoints`);
+}
+
+function toggleUserStatus(userId, activate) {
+    const action = activate ? 'activate' : 'deactivate';
+    if (confirm(`Are you sure you want to ${action} this user?`)) {
+        // This would call an API endpoint to update user status
+        alert(`User ${action} - requires additional backend endpoint`);
+    }
+}
+
+function confirmDeleteUser(userId, userEmail) {
+    if (confirm(`Are you sure you want to delete "${userEmail}"? This action cannot be undone.`)) {
+        if (confirm('This will permanently delete the user and all associated data. Are you absolutely sure?')) {
+            // This would call an API endpoint to delete the user
+            alert(`Delete user ${userId} - requires additional backend endpoint`);
+        }
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Add search functionality
+    const searchInput = document.getElementById('userSearch');
+    if (searchInput) {
+        searchInput.addEventListener('input', function() {
+            const searchTerm = this.value.toLowerCase();
+            const rows = document.querySelectorAll('tbody tr');
+            
+            rows.forEach(row => {
+                const email = row.querySelector('td:first-child strong').textContent.toLowerCase();
+                const name = row.querySelector('td:nth-child(2)').textContent.toLowerCase();
+                
+                if (email.includes(searchTerm) || name.includes(searchTerm)) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        });
+    }
+});
+</script>
+{% endblock %}
